@@ -11,7 +11,7 @@ pub async fn with_timeout<F, T>(duration: Duration, operation: &str, future: F) 
 where
     F: Future<Output = Result<T>>,
 {
-    use futures::future::{select, Either};
+    use futures::future::{Either, select};
     use std::pin::pin;
 
     let milliseconds = duration.as_millis().min(u32::MAX as u128) as u32;

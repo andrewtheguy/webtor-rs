@@ -5,8 +5,8 @@
 
 use crate::error::{Result, TlsError};
 use chacha20poly1305::{
-    aead::{Aead, KeyInit, Payload},
     ChaCha20Poly1305, Nonce,
+    aead::{Aead, KeyInit, Payload},
 };
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
@@ -130,7 +130,11 @@ impl Hkdf {
     pub fn extract(salt: &[u8], ikm: &[u8]) -> Result<Vec<u8>> {
         // Per RFC 5869, an absent salt is HashLen zero bytes.
         let zero_salt = [0u8; 32];
-        let effective_salt = if salt.is_empty() { &zero_salt[..] } else { salt };
+        let effective_salt = if salt.is_empty() {
+            &zero_salt[..]
+        } else {
+            salt
+        };
         hmac_sha256(effective_salt, ikm)
     }
 
@@ -157,7 +161,12 @@ impl Hkdf {
     }
 
     /// HKDF-Expand-Label for TLS 1.3
-    pub fn expand_label(secret: &[u8], label: &str, context: &[u8], length: usize) -> Result<Vec<u8>> {
+    pub fn expand_label(
+        secret: &[u8],
+        label: &str,
+        context: &[u8],
+        length: usize,
+    ) -> Result<Vec<u8>> {
         // HkdfLabel = struct {
         //     uint16 length = Length;
         //     opaque label<7..255> = "tls13 " + Label;
@@ -211,7 +220,10 @@ mod tests {
         let nonce = [0u8; 12];
         let ciphertext = cipher.encrypt(&nonce, b"aad", b"Hello, World!").unwrap();
         assert_eq!(ciphertext.len(), 13 + 16);
-        assert_eq!(cipher.decrypt(&nonce, b"aad", &ciphertext).unwrap(), b"Hello, World!");
+        assert_eq!(
+            cipher.decrypt(&nonce, b"aad", &ciphertext).unwrap(),
+            b"Hello, World!"
+        );
         assert!(cipher.decrypt(&nonce, b"other", &ciphertext).is_err());
     }
 

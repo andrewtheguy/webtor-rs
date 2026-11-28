@@ -41,13 +41,15 @@ mod webrtc_stream;
 mod websocket;
 
 pub use client::TorClient;
-pub use directory::{describe_directory, DirectoryDescription};
-pub use onion_service::{OnionService, OnionServiceOptions};
-pub use onion_url::{is_onion_host, OnionUrl};
-pub use onion_websocket::{WebSocketConnection, WebSocketMessage, WebSocketReader, WebSocketWriter};
 pub use config::{BridgeType, LogType, TorClientOptions};
+pub use directory::{DirectoryDescription, describe_directory};
 pub use error::{Result, TorError};
-pub use http::{HttpRequest, HttpResponse, DEFAULT_MAX_RESPONSE_BYTES};
+pub use http::{DEFAULT_MAX_RESPONSE_BYTES, HttpRequest, HttpResponse};
+pub use onion_service::{OnionService, OnionServiceOptions};
+pub use onion_url::{OnionUrl, is_onion_host};
+pub use onion_websocket::{
+    WebSocketConnection, WebSocketMessage, WebSocketReader, WebSocketWriter,
+};
 pub use retry::with_timeout;
-pub use webrtc_stream::PeerConnectionClass;
 pub use tor_proto::client::stream::{DataReader, DataStream, DataWriter};
+pub use webrtc_stream::PeerConnectionClass;

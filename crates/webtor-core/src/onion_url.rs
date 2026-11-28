@@ -34,7 +34,8 @@ impl OnionUrl {
     /// Parse `raw`. Only `http` and `ws` schemes are known, since those are
     /// the two things carried over an onion stream; both default to port 80.
     pub fn parse(raw: &str) -> Result<Self> {
-        let invalid = |reason: &str| TorError::Configuration(format!("Invalid URL {raw:?}: {reason}"));
+        let invalid =
+            |reason: &str| TorError::Configuration(format!("Invalid URL {raw:?}: {reason}"));
         let raw = raw.trim();
         let (scheme, rest) = raw.split_once("://").ok_or_else(|| invalid("no scheme"))?;
         let scheme = scheme.to_ascii_lowercase();
@@ -50,10 +51,7 @@ impl OnionUrl {
             return Err(invalid("credentials are not supported"));
         }
         let (host, port) = match authority.rsplit_once(':') {
-            Some((host, port)) => (
-                host,
-                port.parse::<u16>().map_err(|_| invalid("bad port"))?,
-            ),
+            Some((host, port)) => (host, port.parse::<u16>().map_err(|_| invalid("bad port"))?),
             None => (authority, 80),
         };
         let host = host.to_ascii_lowercase();
@@ -67,7 +65,11 @@ impl OnionUrl {
         if path.bytes().any(|byte| byte <= b' ' || byte == 0x7f) {
             return Err(invalid("path contains whitespace or control characters"));
         }
-        let path = if path.is_empty() { "/".to_string() } else { path.to_string() };
+        let path = if path.is_empty() {
+            "/".to_string()
+        } else {
+            path.to_string()
+        };
         Ok(Self {
             scheme,
             host,
@@ -118,7 +120,12 @@ mod tests {
         let url = OnionUrl::parse(&format!("ws://{HOST}")).unwrap();
         assert_eq!(url.port(), 80);
         assert_eq!(url.path_and_query(), "/");
-        assert_eq!(OnionUrl::parse(&format!("ws://{HOST}?x=1")).unwrap().path_and_query(), "/?x=1");
+        assert_eq!(
+            OnionUrl::parse(&format!("ws://{HOST}?x=1"))
+                .unwrap()
+                .path_and_query(),
+            "/?x=1"
+        );
     }
 
     #[test]

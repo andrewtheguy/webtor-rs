@@ -286,7 +286,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> SmuxStream<S> {
 
         Ok(())
     }
-
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for SmuxStream<S> {
@@ -318,9 +317,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for SmuxStream<S> {
                     return Poll::Pending;
                 }
                 Poll::Ready(Ok(_)) => {
-                    if let Poll::Ready(Err(error)) =
-                        Pin::new(&mut self.inner).poll_flush(cx)
-                    {
+                    if let Poll::Ready(Err(error)) = Pin::new(&mut self.inner).poll_flush(cx) {
                         return Poll::Ready(Err(error));
                     }
                 }
@@ -428,7 +425,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for SmuxStream<S> {
                     return Poll::Ready(Err(io::Error::new(
                         io::ErrorKind::InvalidData,
                         e.to_string(),
-                    )))
+                    )));
                 }
             }
         }
@@ -535,8 +532,8 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for SmuxStream<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use futures::executor::block_on;
     use futures::AsyncReadExt;
+    use futures::executor::block_on;
 
     struct MockTransport {
         input: futures::io::Cursor<Vec<u8>>,

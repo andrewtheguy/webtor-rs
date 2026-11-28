@@ -76,7 +76,9 @@ async fn dial_proxy(config: &SnowflakeWebRtcConfig, nat: &NatPolicy) -> Result<W
     let mut last_error = None;
     for attempt in 1..=MAX_WEBRTC_ATTEMPTS {
         let started = Instant::now();
-        info!("Connecting to a Snowflake volunteer proxy (attempt {attempt}/{MAX_WEBRTC_ATTEMPTS})");
+        info!(
+            "Connecting to a Snowflake volunteer proxy (attempt {attempt}/{MAX_WEBRTC_ATTEMPTS})"
+        );
         match WebRtcStream::connect(
             &config.broker_url,
             &config.fingerprint,

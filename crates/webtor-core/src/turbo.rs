@@ -206,7 +206,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> TurboStream<S> {
 
         Ok(())
     }
-
 }
 
 impl<S: AsyncRead + Unpin> AsyncRead for TurboStream<S> {
@@ -249,7 +248,7 @@ impl<S: AsyncRead + Unpin> AsyncRead for TurboStream<S> {
                     return Poll::Ready(Err(io::Error::new(
                         io::ErrorKind::InvalidData,
                         e.to_string(),
-                    )))
+                    )));
                 }
             }
         }

@@ -1,0 +1,30 @@
+name: Rust format
+
+# Every crate's code as rustfmt.toml has it: the workspace, and reference/onion-
+# cli-poc outside it, checked with stable's rustfmt whatever toolchain the repo
+# pins.
+on:
+  push:
+    paths:
+      - "**.rs"
+      - rustfmt.toml
+      - .github/workflows/rust-format.yml
+  pull_request:
+    paths:
+      - "**.rs"
+      - rustfmt.toml
+      - .github/workflows/rust-format.yml
+
+jobs:
+  rustfmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install rustfmt
+        run: rustup toolchain install stable --profile minimal --component rustfmt
+
+      - name: Check formatting
+        run: |
+          cargo +stable fmt --all --check
+          cargo +stable fmt --manifest-path reference/onion-cli-poc/Cargo.toml --check

@@ -100,9 +100,7 @@ where
 {
     let peer_certificate = stream
         .peer_certificate()
-        .map_err(|error| {
-            TorError::Network(format!("Failed to read bridge certificate: {error}"))
-        })?
+        .map_err(|error| TorError::Network(format!("Failed to read bridge certificate: {error}")))?
         .ok_or_else(|| TorError::Network("Bridge supplied no certificate".to_string()))?
         .into_owned();
 
@@ -111,9 +109,10 @@ where
         TorError::Internal(format!("Failed to create channel quota account: {error}"))
     })?;
     let handshake = ClientChannelBuilder::new().launch(stream, WasmRuntime::new(), account);
-    let unverified = handshake.connect(system_time_now).await.map_err(|error| {
-        TorError::Network(format!("Tor channel handshake failed: {error}"))
-    })?;
+    let unverified = handshake
+        .connect(system_time_now)
+        .await
+        .map_err(|error| TorError::Network(format!("Tor channel handshake failed: {error}")))?;
 
     let mut peer = OwnedChanTargetBuilder::default();
     peer.rsa_identity(rsa_identity);
@@ -129,14 +128,10 @@ where
     )));
     let (channel, reactor) = unverified
         .verify(&peer, &peer_certificate, Some(system_time_now()))
-        .map_err(|error| {
-            TorError::Network(format!("Bridge authentication failed: {error}"))
-        })?
+        .map_err(|error| TorError::Network(format!("Bridge authentication failed: {error}")))?
         .finish(peer_addr)
         .await
-        .map_err(|error| {
-            TorError::Network(format!("Tor channel handshake failed: {error}"))
-        })?;
+        .map_err(|error| TorError::Network(format!("Tor channel handshake failed: {error}")))?;
 
     wasm_bindgen_futures::spawn_local(async move {
         if let Err(error) = reactor.run().await {

@@ -138,7 +138,10 @@ pub async fn connect(address: &str, port: u16, message: &str) -> Result<String> 
         .write_all(format!("{message}\n").as_bytes())
         .await
         .context("failed to send the message")?;
-    writer.flush().await.context("failed to flush the message")?;
+    writer
+        .flush()
+        .await
+        .context("failed to flush the message")?;
 
     let mut reply = String::new();
     match BufReader::new(reader.take(MAX_CONNECTION_BYTES))

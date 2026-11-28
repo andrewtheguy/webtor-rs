@@ -3,8 +3,8 @@
 //! what goes over it is ordinary cleartext HTTP.
 
 use crate::error::{Result, TorError};
-use futures::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use crate::onion_url::OnionUrl;
+use futures::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tracing::debug;
 
 /// A whole response is buffered in memory before the caller sees it, so a
@@ -19,12 +19,7 @@ const DEFAULT_USER_AGENT: &str = concat!("webtor/", env!("CARGO_PKG_VERSION"));
 /// Headers the client sets from the request itself. A caller-supplied copy
 /// would either be ignored or contradict the framing actually on the wire, so
 /// supplying one is an error rather than a silent override.
-const RESERVED_HEADERS: [&str; 4] = [
-    "host",
-    "content-length",
-    "connection",
-    "transfer-encoding",
-];
+const RESERVED_HEADERS: [&str; 4] = ["host", "content-length", "connection", "transfer-encoding"];
 
 pub struct HttpRequest {
     pub method: String,
@@ -58,8 +53,7 @@ pub(crate) fn build_request(request: &HttpRequest, host: &str) -> Result<Vec<u8>
     }
     let target = request.url.path_and_query();
 
-    let mut head =
-        format!("{method} {target} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+    let mut head = format!("{method} {target} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
     // A caller who names no User-Agent still gets one: a server that varies on
     // it should see a stable, honest value rather than none at all.
     if !request
@@ -180,9 +174,9 @@ fn body_framing(header_end: usize, headers: &[(String, String)]) -> Result<BodyF
     let Some(first) = lengths.next() else {
         return Ok(BodyFraming::UntilClose);
     };
-    let length = first.parse::<usize>().map_err(|_| {
-        TorError::http_request(format!("Invalid HTTP Content-Length: {first}"))
-    })?;
+    let length = first
+        .parse::<usize>()
+        .map_err(|_| TorError::http_request(format!("Invalid HTTP Content-Length: {first}")))?;
     if lengths.any(|other| other.parse::<usize>().ok() != Some(length)) {
         return Err(TorError::http_request(
             "Conflicting HTTP Content-Length values",
@@ -383,9 +377,10 @@ mod tests {
     #[test]
     fn builds_a_get_request() {
         let url = OnionUrl::parse("http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/api/ip?format=json").unwrap();
-        let request =
-            String::from_utf8(build_request(&HttpRequest::get(url), "check.torproject.org").unwrap())
-                .unwrap();
+        let request = String::from_utf8(
+            build_request(&HttpRequest::get(url), "check.torproject.org").unwrap(),
+        )
+        .unwrap();
         assert!(request.starts_with("GET /api/ip?format=json HTTP/1.1\r\n"));
         assert!(request.contains("Connection: close\r\n"));
         assert!(request.contains(&format!("User-Agent: {DEFAULT_USER_AGENT}\r\n")));
@@ -414,7 +409,10 @@ mod tests {
     fn builds_a_body_request_with_a_length() {
         let request = HttpRequest {
             method: "put".to_string(),
-            url: OnionUrl::parse("http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/upload").unwrap(),
+            url: OnionUrl::parse(
+                "http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/upload",
+            )
+            .unwrap(),
             headers: vec![("Content-Type".to_string(), "text/plain".to_string())],
             body: Some(b"hello".to_vec()),
             max_response_bytes: DEFAULT_MAX_RESPONSE_BYTES,
@@ -430,7 +428,10 @@ mod tests {
     fn rejects_header_injection() {
         let request = HttpRequest {
             method: "POST".to_string(),
-            url: OnionUrl::parse("http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/").unwrap(),
+            url: OnionUrl::parse(
+                "http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/",
+            )
+            .unwrap(),
             headers: vec![("X-Evil".to_string(), "a\r\nX-Injected: 1".to_string())],
             body: None,
             max_response_bytes: DEFAULT_MAX_RESPONSE_BYTES,
@@ -443,7 +444,10 @@ mod tests {
     fn rejects_client_owned_headers() {
         let request = HttpRequest {
             method: "POST".to_string(),
-            url: OnionUrl::parse("http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/").unwrap(),
+            url: OnionUrl::parse(
+                "http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/",
+            )
+            .unwrap(),
             headers: vec![("content-length".to_string(), "9".to_string())],
             body: Some(b"hello".to_vec()),
             max_response_bytes: DEFAULT_MAX_RESPONSE_BYTES,
@@ -454,7 +458,8 @@ mod tests {
 
     #[test]
     fn parses_chunked_json() {
-        let raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n7\r\n{\"x\":1}\r\n0\r\n\r\n";
+        let raw =
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n7\r\n{\"x\":1}\r\n0\r\n\r\n";
         let response = parse_response(raw).unwrap();
         assert!(response.is_success());
         assert_eq!(response.json::<serde_json::Value>().unwrap()["x"], 1);
@@ -503,10 +508,15 @@ mod tests {
     #[test]
     fn the_response_limit_is_the_requests_own() {
         let response = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello";
-        assert_eq!(exchange(response, response.len()).unwrap().bytes(), b"hello");
+        assert_eq!(
+            exchange(response, response.len()).unwrap().bytes(),
+            b"hello"
+        );
         let error = exchange(response, response.len() - 1).unwrap_err();
         assert!(
-            error.to_string().contains(&format!("{}-byte limit", response.len() - 1)),
+            error
+                .to_string()
+                .contains(&format!("{}-byte limit", response.len() - 1)),
             "{error}"
         );
     }
@@ -581,10 +591,14 @@ mod tests {
     #[test]
     fn conflicting_or_invalid_content_lengths_are_refused() {
         let agreeing = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 5, 5\r\n\r\nhello";
-        assert_eq!(framing_of(agreeing), Some(BodyFraming::Length(agreeing.len())));
+        assert_eq!(
+            framing_of(agreeing),
+            Some(BodyFraming::Length(agreeing.len()))
+        );
         assert_eq!(parse_response(agreeing).unwrap().bytes(), b"hello");
 
-        let conflicting = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 6\r\n\r\nhello!";
+        let conflicting =
+            b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 6\r\n\r\nhello!";
         let (end, headers) = split_headers(conflicting).unwrap();
         let error = body_framing(end, &headers).unwrap_err();
         assert!(error.to_string().contains("Conflicting"), "{error}");
@@ -597,7 +611,10 @@ mod tests {
         let invalid = b"HTTP/1.1 200 OK\r\nContent-Length: five\r\n\r\nhello";
         let (end, headers) = split_headers(invalid).unwrap();
         let error = body_framing(end, &headers).unwrap_err();
-        assert!(error.to_string().contains("Invalid HTTP Content-Length"), "{error}");
+        assert!(
+            error.to_string().contains("Invalid HTTP Content-Length"),
+            "{error}"
+        );
         assert!(exchange(invalid, 1024).is_err());
     }
 

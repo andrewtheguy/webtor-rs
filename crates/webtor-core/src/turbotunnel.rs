@@ -19,7 +19,7 @@ use std::future::Future;
 use std::io;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::task::{ready, Context, Poll};
+use std::task::{Context, Poll, ready};
 use std::time::Duration;
 use tracing::{info, warn};
 
@@ -158,7 +158,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin + 'static> TurboSession<S> {
             };
         }
         if self.silent_connections >= MAX_SILENT_CONNECTIONS {
-            warn!("Snowflake connection lost ({reason}), and {MAX_SILENT_CONNECTIONS} in a row delivered nothing; giving the session up");
+            warn!(
+                "Snowflake connection lost ({reason}), and {MAX_SILENT_CONNECTIONS} in a row delivered nothing; giving the session up"
+            );
             self.connection = Connection::Failed(format!(
                 "Snowflake session lost: {MAX_SILENT_CONNECTIONS} connections in a row delivered nothing"
             ));
@@ -176,7 +178,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + 'static> TurboSession<S> {
             match &mut self.connection {
                 Connection::Up { .. } => return Poll::Ready(Ok(())),
                 Connection::Failed(message) => {
-                    return Poll::Ready(Err(io::Error::other(message.clone())))
+                    return Poll::Ready(Err(io::Error::other(message.clone())));
                 }
                 Connection::Dialing(dialing) => match ready!(dialing.as_mut().poll(cx)) {
                     Ok(turbo) => {
@@ -184,7 +186,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin + 'static> TurboSession<S> {
                         self.connection = up(turbo);
                     }
                     Err(error) => {
-                        warn!("Could not dial another Snowflake connection ({error}); giving the session up");
+                        warn!(
+                            "Could not dial another Snowflake connection ({error}); giving the session up"
+                        );
                         self.connection =
                             Connection::Failed(format!("Snowflake session lost: {error}"));
                     }
@@ -301,12 +305,25 @@ mod tests {
             .map(|attempt| redial_backoff(&unreachable, attempt, Duration::ZERO))
             .collect();
         let seconds = |s| Some(Duration::from_secs(s));
-        assert_eq!(backoffs, [seconds(1), seconds(2), seconds(4), seconds(8), seconds(8)]);
-
-        assert_eq!(redial_backoff(&unreachable, 3, Duration::from_secs(51)), seconds(8));
-        assert_eq!(redial_backoff(&unreachable, 3, Duration::from_secs(52)), None);
         assert_eq!(
-            redial_backoff(&TorError::Internal("no dial".to_string()), 0, Duration::ZERO),
+            backoffs,
+            [seconds(1), seconds(2), seconds(4), seconds(8), seconds(8)]
+        );
+
+        assert_eq!(
+            redial_backoff(&unreachable, 3, Duration::from_secs(51)),
+            seconds(8)
+        );
+        assert_eq!(
+            redial_backoff(&unreachable, 3, Duration::from_secs(52)),
+            None
+        );
+        assert_eq!(
+            redial_backoff(
+                &TorError::Internal("no dial".to_string()),
+                0,
+                Duration::ZERO
+            ),
             None
         );
     }

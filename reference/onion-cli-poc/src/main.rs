@@ -29,7 +29,11 @@ use clap::{Parser, Subcommand};
 pub const DEFAULT_PORT: u16 = 9735;
 
 #[derive(Parser)]
-#[command(name = "onion-cli-poc", version, about = "An Arti onion-service echo peer")]
+#[command(
+    name = "onion-cli-poc",
+    version,
+    about = "An Arti onion-service echo peer"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,

@@ -7,27 +7,27 @@
 //! everything else selects from. Speaking HTTP to a directory cache to get
 //! them is [`crate::dir_http`].
 
-use crate::authority::{authority_certs_path, parse_authority_certs, UncheckedConsensus};
+use crate::authority::{UncheckedConsensus, authority_certs_path, parse_authority_certs};
 use crate::config::{DirectoryCallback, LogCallback, LogType};
 use crate::dir_http::fetch_directory_document;
 use crate::error::{Result, TorError};
 use crate::onion::{HsDirParams, HsDirPlacement, HsDirRings};
 use crate::relay::{Relay, RelayManager};
 use crate::time::system_time_now;
-use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
+use async_lock::RwLock;
+use base64::{Engine as _, engine::general_purpose::STANDARD_NO_PAD};
 use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
-use async_lock::RwLock;
-use tor_netdoc::doc::microdesc::MicrodescReader;
 use tor_checkable::{ExternallySigned, Timebound};
-use tor_netdoc::doc::netstatus::{MdConsensus, RelayWeight};
 use tor_netdoc::AllowAnnotations;
+use tor_netdoc::doc::microdesc::MicrodescReader;
+use tor_netdoc::doc::netstatus::{MdConsensus, RelayWeight};
 use tor_proto::channel::Channel;
-use tor_proto::client::circuit::TimeoutEstimator;
 use tor_proto::client::ClientTunnel;
+use tor_proto::client::circuit::TimeoutEstimator;
 use tracing::{debug, error, info, warn};
 
 const RELAYS_PER_ROLE: usize = 32;
@@ -234,7 +234,9 @@ impl DirectoryManager {
         let consensus_body = self.fetch_consensus_body(tunnel.clone()).await?;
         let now = system_time_now();
         let unchecked = UncheckedConsensus::parse(&consensus_body, now)?;
-        let certificates_body = self.fetch_authority_certificates(&tunnel, &unchecked).await?;
+        let certificates_body = self
+            .fetch_authority_certificates(&tunnel, &unchecked)
+            .await?;
         let consensus = unchecked.validate(&parse_authority_certs(&certificates_body, now)?)?;
         self.log(
             "Tor consensus signatures verified against the directory authorities",
@@ -317,7 +319,10 @@ impl DirectoryManager {
             Ok(processed) => processed,
             Err(error) => {
                 let known = index_microdescriptors(&cache.microdescriptors);
-                info!("Retained {} microdescriptors from the rejected directory", known.len());
+                info!(
+                    "Retained {} microdescriptors from the rejected directory",
+                    known.len()
+                );
                 *self.retained_microdescriptors.write().await = known;
                 return Err(error);
             }
@@ -381,9 +386,10 @@ impl DirectoryManager {
             DIRECTORY_CIRCUIT_TIMEOUT,
             "Creating the directory circuit",
             async {
-                pending_tunnel.create_firsthop_fast(params).await.map_err(|e| {
-                    TorError::Internal(format!("Failed to create dir circuit: {}", e))
-                })
+                pending_tunnel
+                    .create_firsthop_fast(params)
+                    .await
+                    .map_err(|e| TorError::Internal(format!("Failed to create dir circuit: {}", e)))
             },
         )
         .await?;
@@ -418,7 +424,10 @@ impl DirectoryManager {
                 "Consensus carries no signature from a known directory authority".to_string(),
             ));
         }
-        info!("Fetching {} authority certificates from bridge...", ids.len());
+        info!(
+            "Fetching {} authority certificates from bridge...",
+            ids.len()
+        );
         self.log(
             "Downloading Tor directory authority certificates...",
             LogType::Info,
@@ -477,7 +486,9 @@ impl DirectoryManager {
                 // new circuit there fares no better, so let the caller
                 // reconnect instead.
                 if !matches!(error, TorError::DirectoryStatus(_) | TorError::Timeout(_)) {
-                    warn!("Microdescriptor batch failed ({error}); retrying on a new directory circuit");
+                    warn!(
+                        "Microdescriptor batch failed ({error}); retrying on a new directory circuit"
+                    );
                     self.log(
                         "Tor directory circuit failed; opening another...",
                         LogType::Info,
@@ -545,10 +556,7 @@ impl DirectoryManager {
             total_chunks,
             digests.len()
         );
-        let digests_str: Vec<String> = digests
-            .iter()
-            .map(encode_microdescriptor_digest)
-            .collect();
+        let digests_str: Vec<String> = digests.iter().map(encode_microdescriptor_digest).collect();
         let path = format!("/tor/micro/d/{}", digests_str.join("-"));
         let body = fetch_directory_document(&tunnel, &path).await?;
         debug!(
@@ -657,7 +665,11 @@ fn process_directory_documents(
             } else {
                 continue;
             };
-            let or_port = router.addrs().next().map(|address| address.port()).unwrap_or(0);
+            let or_port = router
+                .addrs()
+                .next()
+                .map(|address| address.port())
+                .unwrap_or(0);
 
             let mut flags = HashSet::new();
             if router.is_flagged_fast() {
@@ -813,17 +825,23 @@ mod tests {
 
         assert_eq!(described.time_period_at(at(VALID_AFTER)).unwrap(), period);
         assert_eq!(
-            described.time_period_at(at(VALID_AFTER + 10 * 60 * 60)).unwrap(),
+            described
+                .time_period_at(at(VALID_AFTER + 10 * 60 * 60))
+                .unwrap(),
             period,
             "23:00 the same day is still the period that began at noon"
         );
         assert_eq!(
-            described.time_period_at(at(VALID_AFTER - 2 * 60 * 60)).unwrap(),
+            described
+                .time_period_at(at(VALID_AFTER - 2 * 60 * 60))
+                .unwrap(),
             period - 1,
             "11:00 the same day is the period before it"
         );
         assert_eq!(
-            described.time_period_at(at(VALID_AFTER + 24 * 60 * 60)).unwrap(),
+            described
+                .time_period_at(at(VALID_AFTER + 24 * 60 * 60))
+                .unwrap(),
             period + 1
         );
     }
@@ -890,7 +908,10 @@ mod tests {
 
         let announced = seen.lock().unwrap();
         assert_eq!(announced.len(), 1);
-        assert_eq!(DirectoryCache::decode(&announced[0]).unwrap().consensus, "consensus");
+        assert_eq!(
+            DirectoryCache::decode(&announced[0]).unwrap().consensus,
+            "consensus"
+        );
     }
 
     /// The push and the pull have to agree: a caller that stores what it is
@@ -964,9 +985,7 @@ mod microdescriptor_index_tests {
         let spliced: String = known.values().cloned().collect();
         let reader =
             MicrodescReader::new(&spliced, &AllowAnnotations::AnnotationsNotAllowed).unwrap();
-        let digests: HashSet<[u8; 32]> = reader
-            .map(|md| *md.unwrap().md().digest())
-            .collect();
+        let digests: HashSet<[u8; 32]> = reader.map(|md| *md.unwrap().md().digest()).collect();
         assert_eq!(digests, known.keys().copied().collect());
     }
 
@@ -975,4 +994,3 @@ mod microdescriptor_index_tests {
         assert!(index_microdescriptors("not a microdescriptor\n").is_empty());
     }
 }
-

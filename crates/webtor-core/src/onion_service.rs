@@ -26,25 +26,25 @@
 //! never written anywhere, so every launch is a new address and closing the
 //! page ends the service.
 
-use crate::circuit::{make_circ_params, CircuitManager};
+use crate::circuit::{CircuitManager, make_circ_params};
 use crate::config::{LogCallback, LogType};
 use crate::dir_http::post_directory_document;
 use crate::directory::DirectoryManager;
 use crate::error::{Result, TorError};
-use crate::onion::{select_hsdirs_with_spread, verbatim_target, HsDirParams};
-use crate::relay::{selection, Relay, RelayManager};
+use crate::onion::{HsDirParams, select_hsdirs_with_spread, verbatim_target};
+use crate::relay::{Relay, RelayManager, selection};
 use crate::retry::with_timeout;
 use crate::time::system_time_now;
 use async_lock::{Mutex, RwLock};
 use futures::channel::{mpsc, oneshot};
 use futures::future::{AbortHandle, Abortable};
 use futures::{SinkExt, StreamExt};
+use safelog::DisplayRedacted;
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::sync::Mutex as StdMutex;
-use safelog::DisplayRedacted;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 use tor_cell::chancell::msg::HandshakeType;
 use tor_cell::relaycell::hs::est_intro::EstablishIntroDetails;
@@ -60,9 +60,9 @@ use tor_hscrypto::time::TimePeriod;
 use tor_hscrypto::{RevisionCounter, Subcredential};
 use tor_linkspec::CircTarget;
 use tor_llcrypto::pk::ed25519;
-use tor_netdoc::doc::hsdesc::{create_desc_sign_key_cert, HsDescBuilder, IntroPointDesc};
 use tor_netdoc::NetdocBuilder;
-use tor_proto::client::circuit::handshake::{hs_ntor, HandshakeRole, RelayProtocol};
+use tor_netdoc::doc::hsdesc::{HsDescBuilder, IntroPointDesc, create_desc_sign_key_cert};
+use tor_proto::client::circuit::handshake::{HandshakeRole, RelayProtocol, hs_ntor};
 use tor_proto::client::stream::DataStream;
 use tor_proto::stream::{
     IncomingStreamRequestContext, IncomingStreamRequestDisposition, IncomingStreamRequestFilter,
@@ -577,7 +577,7 @@ async fn publish_everywhere(state: &Rc<ServiceState>) -> Result<()> {
 /// ESTABLISH_INTRO or an HSDir from storing a descriptor a moment ago is
 /// usually still true.
 async fn maintain_intro_points(state: Rc<ServiceState>, mut nudges: mpsc::Receiver<()>) {
-    use futures::future::{select, Either};
+    use futures::future::{Either, select};
 
     let (min_delay, max_delay) = INTRO_RETRY_DELAY;
     let mut delay = min_delay;
@@ -792,7 +792,8 @@ impl OnionService {
         aborts_of(&state.aborts).push(republish_abort);
         let republish_state = state.clone();
         wasm_bindgen_futures::spawn_local(async move {
-            let _ = Abortable::new(republish_forever(republish_state), republish_registration).await;
+            let _ =
+                Abortable::new(republish_forever(republish_state), republish_registration).await;
         });
 
         // From here on the service answers introductions on its own.
@@ -970,7 +971,10 @@ async fn reconcile_intro_points(state: &Rc<ServiceState>) -> Result<()> {
             }
             Err(error) => {
                 state.log(
-                    &format!("Relay {} refused to be an introduction point: {error}", relay.nickname),
+                    &format!(
+                        "Relay {} refused to be an introduction point: {error}",
+                        relay.nickname
+                    ),
                     LogType::Error,
                 );
                 last_error = Some(error);
@@ -1028,9 +1032,7 @@ async fn establish_intro_point(
         .binding_key(TargetHop::LastHop)
         .await
         .map_err(|error| TorError::Onion(format!("Introduction circuit has no state: {error}")))?
-        .ok_or_else(|| {
-            TorError::Onion("Introduction circuit has no binding key".to_string())
-        })?;
+        .ok_or_else(|| TorError::Onion("Introduction circuit has no binding key".to_string()))?;
     let body = EstablishIntroDetails::new(ed25519::Ed25519Identity::from(
         keys.session_id.as_ref().verifying_key(),
     ))
@@ -1058,7 +1060,9 @@ async fn establish_intro_point(
     })?;
 
     let link_specifiers = target.linkspecs().map_err(|error| {
-        TorError::Internal(format!("Failed to encode introduction point link specifiers: {error}"))
+        TorError::Internal(format!(
+            "Failed to encode introduction point link specifiers: {error}"
+        ))
     })?;
     let descriptor = IntroPointDesc::builder()
         .link_specifiers(link_specifiers)
@@ -1067,7 +1071,9 @@ async fn establish_intro_point(
         .kp_hss_ntor(keys.ntor.public().clone())
         .build()
         .map_err(|error| {
-            TorError::Internal(format!("Failed to describe the introduction point: {error}"))
+            TorError::Internal(format!(
+                "Failed to describe the introduction point: {error}"
+            ))
         })?;
 
     // Without this the circuit would just stop: the relay's own end of it —
@@ -1120,7 +1126,9 @@ fn build_descriptor<R: rand::Rng + rand::CryptoRng>(
         now + CERT_LIFETIME,
     )
     .map_err(|error| {
-        TorError::Onion(format!("Failed to certify the descriptor signing key: {error}"))
+        TorError::Onion(format!(
+            "Failed to certify the descriptor signing key: {error}"
+        ))
     })?;
 
     // Descriptors for the same blinded identity are ordered by this counter,

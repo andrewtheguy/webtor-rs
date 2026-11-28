@@ -107,7 +107,10 @@ impl Service {
             .display_unredacted()
             .to_string();
 
-        Ok((Self { running, address }, handle_rend_requests(rend_requests)))
+        Ok((
+            Self { running, address },
+            handle_rend_requests(rend_requests),
+        ))
     }
 
     /// The `.onion` address clients connect to.

@@ -9,9 +9,9 @@ use crate::config::LogType;
 use crate::error::{Result, TorError};
 use crate::relay::{Relay, RelayManager};
 use crate::retry::with_timeout;
+use async_lock::{Mutex, RwLock};
 use std::sync::Arc;
 use std::time::Duration;
-use async_lock::{Mutex, RwLock};
 use tor_linkspec::{CircTarget, HasRelayIds};
 use tor_proto::ccparams::{
     Algorithm, CongestionControlParamsBuilder, CongestionWindowParamsBuilder,
@@ -54,7 +54,9 @@ pub(crate) fn make_circ_params() -> Result<CircParameters> {
         .rtt_reset_pct(Percentage::new(50))
         .build()
         .map_err(|error| {
-            TorError::Internal(format!("Failed to build round-trip estimator params: {error}"))
+            TorError::Internal(format!(
+                "Failed to build round-trip estimator params: {error}"
+            ))
         })?;
 
     let congestion_control = CongestionControlParamsBuilder::default()
@@ -64,7 +66,9 @@ pub(crate) fn make_circ_params() -> Result<CircParameters> {
         .rtt_params(rtt_params)
         .build()
         .map_err(|error| {
-            TorError::Internal(format!("Failed to build congestion control params: {error}"))
+            TorError::Internal(format!(
+                "Failed to build congestion control params: {error}"
+            ))
         })?;
 
     let flow_control = FlowCtrlParameters {
@@ -75,11 +79,7 @@ pub(crate) fn make_circ_params() -> Result<CircParameters> {
         cc_xon_ewma_cnt: 2,
     };
 
-    Ok(CircParameters::new(
-        true,
-        congestion_control,
-        flow_control,
-    ))
+    Ok(CircParameters::new(true, congestion_control, flow_control))
 }
 
 /// How long one circuit, all three hops of it, may take to build.

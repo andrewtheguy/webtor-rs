@@ -166,12 +166,10 @@ impl RelayCriteria {
         self
     }
 
-
     pub fn without_fingerprint(mut self, fingerprint: &str) -> Self {
         self.exclude_fingerprints.insert(fingerprint.to_string());
         self
     }
-
 }
 
 /// Relay manager for selecting appropriate relays
@@ -300,7 +298,6 @@ pub mod selection {
             .with_flag(flags::STABLE)
             .with_flag(flags::V2DIR)
     }
-
 }
 
 #[cfg(test)]
@@ -333,7 +330,6 @@ mod tests {
         let middle_relays = manager.select_relays(&middle_criteria).unwrap();
         assert_eq!(middle_relays.len(), 1);
         assert!(middle_relays[0].flags.contains(flags::V2DIR));
-
     }
 
     mod proptests {
