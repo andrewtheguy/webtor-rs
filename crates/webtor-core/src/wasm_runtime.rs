@@ -48,7 +48,8 @@ impl WasmSleep {
 
         // `setTimeout` takes a signed 32-bit delay and treats an overflow as
         // zero, which would turn a very long sleep into a busy loop.
-        let millis = u32::try_from(duration.as_millis().min(i32::MAX as u128)).unwrap_or(i32::MAX as u32);
+        let millis =
+            u32::try_from(duration.as_millis().min(i32::MAX as u128)).unwrap_or(i32::MAX as u32);
 
         // The oneshot is what makes this future `Send`, as `SleepProvider`
         // requires; the timer itself is a JavaScript object and cannot be.

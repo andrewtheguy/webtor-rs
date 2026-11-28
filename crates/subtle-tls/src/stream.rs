@@ -4,12 +4,11 @@
 
 use crate::error::{Result, TlsError};
 use crate::handshake::{
-    self, HandshakeState, CONTENT_TYPE_ALERT, CONTENT_TYPE_APPLICATION_DATA,
-    CONTENT_TYPE_CHANGE_CIPHER_SPEC, CONTENT_TYPE_HANDSHAKE, HANDSHAKE_CERTIFICATE,
-    HANDSHAKE_CERTIFICATE_VERIFY, HANDSHAKE_ENCRYPTED_EXTENSIONS, HANDSHAKE_FINISHED,
-    HANDSHAKE_SERVER_HELLO,
+    self, CONTENT_TYPE_ALERT, CONTENT_TYPE_APPLICATION_DATA, CONTENT_TYPE_CHANGE_CIPHER_SPEC,
+    CONTENT_TYPE_HANDSHAKE, HANDSHAKE_CERTIFICATE, HANDSHAKE_CERTIFICATE_VERIFY,
+    HANDSHAKE_ENCRYPTED_EXTENSIONS, HANDSHAKE_FINISHED, HANDSHAKE_SERVER_HELLO, HandshakeState,
 };
-use crate::record::{RecordLayer, MAX_PLAINTEXT_SIZE};
+use crate::record::{MAX_PLAINTEXT_SIZE, RecordLayer};
 use futures::io::{AsyncRead, AsyncWrite};
 use std::borrow::Cow;
 use std::io;
@@ -84,22 +83,19 @@ where
         // Step 4: Receive encrypted handshake messages
         // (EncryptedExtensions, Certificate, CertificateVerify, Finished)
         info!("Processing encrypted handshake messages...");
-        let peer_certificate = match Self::process_encrypted_handshake(
-            &mut stream,
-            &mut record_layer,
-            &mut handshake,
-        )
-        .await
-        {
-            Ok(cert) => {
-                info!("process_encrypted_handshake returned Ok");
-                cert
-            }
-            Err(e) => {
-                tracing::error!("process_encrypted_handshake returned Err: {}", e);
-                return Err(e);
-            }
-        };
+        let peer_certificate =
+            match Self::process_encrypted_handshake(&mut stream, &mut record_layer, &mut handshake)
+                .await
+            {
+                Ok(cert) => {
+                    info!("process_encrypted_handshake returned Ok");
+                    cert
+                }
+                Err(e) => {
+                    tracing::error!("process_encrypted_handshake returned Err: {}", e);
+                    return Err(e);
+                }
+            };
         info!("Encrypted handshake complete");
 
         // Step 5: Derive application keys
@@ -760,6 +756,8 @@ where
     ) -> io::Result<Vec<u8>> {
         // Only a client that authenticates itself to the relay needs the TLS
         // exporter, and this one never does.
-        Err(io::Error::other("TLS keying material export is not supported"))
+        Err(io::Error::other(
+            "TLS keying material export is not supported",
+        ))
     }
 }

@@ -11,8 +11,8 @@ use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Context, Poll};
 use tracing::{info, trace, warn};
-use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
 use web_sys::{
     RtcConfiguration, RtcDataChannel, RtcDataChannelInit, RtcDataChannelState,
     RtcIceGatheringState, RtcPeerConnection, RtcSdpType, RtcSessionDescriptionInit,
@@ -140,9 +140,8 @@ impl WebRtcStream {
         data_channel.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
 
         let on_error = Closure::wrap(Box::new(move |_: web_sys::Event| {
-            let _ = error_sender.unbounded_send(Err(io::Error::other(
-                "Snowflake WebRTC DataChannel error",
-            )));
+            let _ = error_sender
+                .unbounded_send(Err(io::Error::other("Snowflake WebRTC DataChannel error")));
         }) as Box<dyn FnMut(web_sys::Event)>);
         let on_close = Closure::wrap(Box::new(move |_: web_sys::Event| {
             close_sender.close_channel();
@@ -181,7 +180,9 @@ impl WebRtcStream {
 
     fn send(&self, data: &[u8]) -> Result<()> {
         if self.data_channel.ready_state() != RtcDataChannelState::Open {
-            return Err(TorError::network("Snowflake WebRTC DataChannel is not open"));
+            return Err(TorError::network(
+                "Snowflake WebRTC DataChannel is not open",
+            ));
         }
         self.data_channel
             .send_with_u8_array(data)
@@ -204,9 +205,7 @@ fn create_rtc_configuration(stun_urls: &[String]) -> Result<RtcConfiguration> {
             &JsValue::from_str("urls"),
             &JsValue::from_str(stun_url),
         )
-        .map_err(|_| {
-            TorError::Internal("Failed to configure a Snowflake STUN URL".to_string())
-        })?;
+        .map_err(|_| TorError::Internal("Failed to configure a Snowflake STUN URL".to_string()))?;
         servers.push(&server);
     }
     configuration.set_ice_servers(&servers);

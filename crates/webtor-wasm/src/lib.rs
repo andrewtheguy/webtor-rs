@@ -12,6 +12,7 @@ mod options;
 
 use futures::future::{AbortHandle, Abortable};
 use futures::lock::Mutex;
+use futures::{AsyncReadExt, AsyncWriteExt};
 use js_callback::JsCallback;
 use logging::Logger;
 use options::error as option_error;
@@ -21,12 +22,10 @@ use std::rc::Rc;
 use std::time::Duration;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::future_to_promise;
-use futures::{AsyncReadExt, AsyncWriteExt};
 use webtor_core::{
-    DEFAULT_MAX_RESPONSE_BYTES,
-    onion_websocket, DataReader, DataWriter, HttpRequest, HttpResponse, LogType, OnionService,
-    OnionServiceOptions, OnionUrl, PeerConnectionClass, TorClient, TorClientOptions,
-    WebSocketConnection, WebSocketMessage, WebSocketReader, WebSocketWriter,
+    DEFAULT_MAX_RESPONSE_BYTES, DataReader, DataWriter, HttpRequest, HttpResponse, LogType,
+    OnionService, OnionServiceOptions, OnionUrl, PeerConnectionClass, TorClient, TorClientOptions,
+    WebSocketConnection, WebSocketMessage, WebSocketReader, WebSocketWriter, onion_websocket,
 };
 
 const DEFAULT_CONNECTION_TIMEOUT_MS: u64 = 300_000;
@@ -123,12 +122,12 @@ fn read_client_config(raw: Option<js_sys::Object>) -> Result<ClientConfig, JsVal
                 (Some(_), None) => {
                     return Err(option_error(
                         "WebtorClient.create option \"bridgeUrl\" needs \"bridgeFingerprint\": a bridge is authenticated by its RSA identity and nothing else",
-                    ))
+                    ));
                 }
                 (None, Some(_)) => {
                     return Err(option_error(
                         "WebtorClient.create option \"bridgeFingerprint\" needs \"bridgeUrl\"",
-                    ))
+                    ));
                 }
             }
         }
@@ -158,7 +157,7 @@ fn read_client_config(raw: Option<js_sys::Object>) -> Result<ClientConfig, JsVal
         other => {
             return Err(option_error(format!(
                 "WebtorClient.create option \"bridge\" must be \"websocket\" or \"webrtc\", not {other:?}"
-            )))
+            )));
         }
     };
 
@@ -406,8 +405,8 @@ impl WebtorClient {
                         usize::try_from(bytes).unwrap_or(usize::MAX)
                     }),
             };
-            let timeout = options::count(&bag, "timeoutMs", "fetch")?
-                .unwrap_or(DEFAULT_REQUEST_TIMEOUT_MS);
+            let timeout =
+                options::count(&bag, "timeoutMs", "fetch")?.unwrap_or(DEFAULT_REQUEST_TIMEOUT_MS);
             let response = webtor_core::with_timeout(
                 Duration::from_millis(timeout),
                 "Onion HTTP request",
@@ -438,9 +437,8 @@ impl WebtorClient {
             let bag = options::bag(options, "connectWebSocket")?;
             options::reject_unknown_keys(&bag, "connectWebSocket", WEBSOCKET_OPTIONS)?;
             let headers = options::string_map(&bag, "headers", "connectWebSocket")?;
-            let max_message_bytes =
-                options::count(&bag, "maxMessageBytes", "connectWebSocket")?
-                    .unwrap_or(DEFAULT_MAX_MESSAGE_BYTES) as usize;
+            let max_message_bytes = options::count(&bag, "maxMessageBytes", "connectWebSocket")?
+                .unwrap_or(DEFAULT_MAX_MESSAGE_BYTES) as usize;
             let timeout = options::count(&bag, "timeoutMs", "connectWebSocket")?
                 .unwrap_or(DEFAULT_WEBSOCKET_TIMEOUT_MS);
             let parsed = OnionUrl::parse(&url).map_err(option_error)?;
@@ -450,7 +448,10 @@ impl WebtorClient {
                 ));
             }
 
-            log(&format!("Opening an onion stream to {url}..."), LogType::Info);
+            log(
+                &format!("Opening an onion stream to {url}..."),
+                LogType::Info,
+            );
             let socket = webtor_core::with_timeout(
                 Duration::from_millis(timeout),
                 "Onion WebSocket",
@@ -461,9 +462,16 @@ impl WebtorClient {
             )
             .await
             .map_err(|error| js_error("Onion WebSocket failed", error))?;
-            log(&format!("Connected to {url} through Tor."), LogType::Success);
+            log(
+                &format!("Connected to {url} through Tor."),
+                LogType::Success,
+            );
 
-            let WebSocketConnection { writer, reader, headers } = socket;
+            let WebSocketConnection {
+                writer,
+                reader,
+                headers,
+            } = socket;
             Ok(JsValue::from(OnionWebSocket {
                 writer: Rc::new(Mutex::new(writer)),
                 reader: Rc::new(Mutex::new(reader)),

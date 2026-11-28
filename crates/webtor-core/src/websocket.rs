@@ -9,8 +9,8 @@ use std::io;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Context, Poll};
-use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
 use web_sys::{BinaryType, ErrorEvent, MessageEvent, WebSocket};
 
 pub(crate) struct WebSocketStream {
@@ -101,11 +101,7 @@ impl WebSocketStream {
         match open_receiver.await {
             Ok(Ok(())) => {}
             Ok(Err(error)) => return Err(TorError::network(error)),
-            Err(_) => {
-                return Err(TorError::network(
-                    "WebSocket open callback was dropped",
-                ))
-            }
+            Err(_) => return Err(TorError::network("WebSocket open callback was dropped")),
         }
         stream.socket.set_onopen(None);
 

@@ -42,7 +42,9 @@ impl NatPolicy {
     /// this moves the policy.
     pub(crate) fn unreachable(&self, sent: &str) {
         if sent == NAT_UNRESTRICTED && !self.unrestricted_failed.replace(true) {
-            info!("A proxy matched for an unrestricted NAT was unreachable; asking for open proxies from now on");
+            info!(
+                "A proxy matched for an unrestricted NAT was unreachable; asking for open proxies from now on"
+            );
         }
     }
 }
@@ -72,8 +74,9 @@ impl ClientPollRequest {
     }
 
     fn encode(&self) -> Result<Vec<u8>> {
-        let json = serde_json::to_string(self)
-            .map_err(|error| TorError::Protocol(format!("Failed to encode broker request: {error}")))?;
+        let json = serde_json::to_string(self).map_err(|error| {
+            TorError::Protocol(format!("Failed to encode broker request: {error}"))
+        })?;
         Ok(format!("{CLIENT_VERSION}\n{json}").into_bytes())
     }
 }
@@ -126,7 +129,9 @@ impl<'a> BrokerClient<'a> {
             };
         }
         if response.answer.is_empty() {
-            return Err(TorError::network("Snowflake broker returned an empty answer"));
+            return Err(TorError::network(
+                "Snowflake broker returned an empty answer",
+            ));
         }
 
         info!("Received Snowflake proxy answer");
@@ -140,19 +145,22 @@ async fn fetch(url: &str, body: &[u8]) -> Result<Vec<u8>> {
     options.set_mode(RequestMode::Cors);
     options.set_body(&js_sys::Uint8Array::from(body).into());
 
-    let request = Request::new_with_str_and_init(url, &options)
-        .map_err(|error| TorError::network(format!("Failed to create broker request: {error:?}")))?;
+    let request = Request::new_with_str_and_init(url, &options).map_err(|error| {
+        TorError::network(format!("Failed to create broker request: {error:?}"))
+    })?;
     request
         .headers()
         .set("Content-Type", "application/x-www-form-urlencoded")
         .map_err(|error| TorError::network(format!("Failed to set broker headers: {error:?}")))?;
 
     let pending = fetch_with_request(&request).map_err(|error| {
-        TorError::Internal(format!("Snowflake broker request could not be started: {error:?}"))
+        TorError::Internal(format!(
+            "Snowflake broker request could not be started: {error:?}"
+        ))
     })?;
-    let value = JsFuture::from(pending)
-        .await
-        .map_err(|error| TorError::network(format!("Snowflake broker request failed: {error:?}")))?;
+    let value = JsFuture::from(pending).await.map_err(|error| {
+        TorError::network(format!("Snowflake broker request failed: {error:?}"))
+    })?;
     let response: Response = value
         .dyn_into()
         .map_err(|_| TorError::Internal("Failed to read Snowflake broker response".to_string()))?;
@@ -163,11 +171,9 @@ async fn fetch(url: &str, body: &[u8]) -> Result<Vec<u8>> {
         )));
     }
 
-    let buffer = JsFuture::from(
-        response
-            .array_buffer()
-            .map_err(|error| TorError::network(format!("Failed to read broker response: {error:?}")))?,
-    )
+    let buffer = JsFuture::from(response.array_buffer().map_err(|error| {
+        TorError::network(format!("Failed to read broker response: {error:?}"))
+    })?)
     .await
     .map_err(|error| TorError::network(format!("Failed to read broker response: {error:?}")))?;
     Ok(js_sys::Uint8Array::new(&buffer).to_vec())

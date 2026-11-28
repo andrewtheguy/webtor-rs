@@ -18,32 +18,32 @@
 //! carries every later stream to the same service, the way Tor Browser's do.
 //! A page and its assets cost one rendezvous.
 
-use crate::circuit::{make_circ_params, CircuitManager};
+use crate::circuit::{CircuitManager, make_circ_params};
 use crate::config::{LogCallback, LogType};
 use crate::dir_http::fetch_directory_document;
 use crate::directory::DirectoryManager;
 use crate::error::{Result, TorError};
-use crate::relay::{selection, Relay, RelayManager};
+use crate::relay::{Relay, RelayManager, selection};
 use crate::retry::with_timeout;
 use crate::time::system_time_now;
-use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
+use async_lock::{Mutex, RwLock};
+use base64::{Engine as _, engine::general_purpose::STANDARD_NO_PAD};
 use digest::Digest;
 use futures::channel::oneshot;
 use rand::seq::SliceRandom;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
-use std::str::FromStr;
 use std::rc::Rc;
+use std::str::FromStr;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
-use async_lock::{Mutex, RwLock};
 use tor_bytes::Writeable;
+use tor_cell::relaycell::RelayMsg;
 use tor_cell::relaycell::hs::intro_payload::{IntroduceHandshakePayload, OnionKey};
 use tor_cell::relaycell::hs::{
     AuthKeyType, EstablishRendezvous, Introduce1, IntroduceAck, Rendezvous2,
 };
 use tor_cell::relaycell::msg::{AnyRelayMsg, Body, EndReason};
-use tor_cell::relaycell::RelayMsg;
 use tor_checkable::Timebound;
 use tor_hscrypto::pk::{HsBlindId, HsId, HsIdKey};
 use tor_hscrypto::time::TimePeriod;
@@ -55,7 +55,7 @@ use tor_llcrypto::d::Sha3_256;
 use tor_llcrypto::pk::ed25519::Ed25519Identity;
 use tor_netdoc::doc::hsdesc::{HsDesc, IntroPointDesc};
 use tor_netdoc::doc::netstatus::MdConsensus;
-use tor_proto::client::circuit::handshake::{hs_ntor, HandshakeRole, RelayProtocol};
+use tor_proto::client::circuit::handshake::{HandshakeRole, RelayProtocol, hs_ntor};
 use tor_proto::client::stream::DataStream;
 use tor_proto::{ClientTunnel, MetaCellDisposition, MsgHandler, TargetHop};
 use tor_protover::Protocols;
@@ -151,7 +151,9 @@ impl HsDirPlacement {
     /// The time period `at` falls in.
     pub(crate) fn period_at(&self, at: SystemTime) -> Result<TimePeriod> {
         TimePeriod::new(self.length, at, self.offset).map_err(|error| {
-            TorError::Onion(format!("No onion service time period covers that time: {error}"))
+            TorError::Onion(format!(
+                "No onion service time period covers that time: {error}"
+            ))
         })
     }
 }
@@ -496,7 +498,9 @@ impl ServiceState {
     /// circuit, or a descriptor still usable in `time_period`. With no
     /// directory installed a descriptor cannot be judged, so it is kept.
     fn worth_keeping(&self, time_period: Option<TimePeriod>, now: SystemTime) -> bool {
-        self.tunnel.as_ref().is_some_and(|tunnel| !tunnel.is_closed())
+        self.tunnel
+            .as_ref()
+            .is_some_and(|tunnel| !tunnel.is_closed())
             || self.descriptor.as_ref().is_some_and(|cached| {
                 time_period.is_none_or(|period| cached.validity.holds_at(period, now))
             })
@@ -612,7 +616,7 @@ impl OnionConnector {
                 Err(error) => {
                     return Err(TorError::Onion(format!(
                         "Failed to begin stream to {host}:{port}: {error}"
-                    )))
+                    )));
                 }
             }
         }
@@ -786,16 +790,12 @@ impl OnionConnector {
                 }
             }
         }
-        Err(last_error
-            .unwrap_or_else(|| TorError::Onion("No HSDir was reachable".to_string())))
+        Err(last_error.unwrap_or_else(|| TorError::Onion("No HSDir was reachable".to_string())))
     }
 
     /// A rendezvous circuit through whichever of the descriptor's
     /// introduction points answers first.
-    async fn rendezvous_through_any(
-        &self,
-        cached: &CachedDescriptor,
-    ) -> Result<Arc<ClientTunnel>> {
+    async fn rendezvous_through_any(&self, cached: &CachedDescriptor) -> Result<Arc<ClientTunnel>> {
         let mut intro_points: Vec<&IntroPointDesc> =
             cached.descriptor.intro_points().iter().collect();
         intro_points.shuffle(&mut rand::rng());
@@ -814,19 +814,15 @@ impl OnionConnector {
                 Ok(tunnel) => return Ok(tunnel),
                 Err(error) => {
                     self.log(
-                        &format!(
-                            "Onion rendezvous attempt {} failed: {error}",
-                            attempt + 1
-                        ),
+                        &format!("Onion rendezvous attempt {} failed: {error}", attempt + 1),
                         LogType::Error,
                     );
                     last_error = Some(error);
                 }
             }
         }
-        Err(last_error.unwrap_or_else(|| {
-            TorError::Onion("No introduction point could be used".to_string())
-        }))
+        Err(last_error
+            .unwrap_or_else(|| TorError::Onion("No introduction point could be used".to_string())))
     }
 
     /// One complete attempt: a fresh rendezvous point, an introduction
@@ -853,7 +849,10 @@ impl OnionConnector {
         )
         .await?;
 
-        self.log("Waiting for the onion service at the rendezvous point", LogType::Info);
+        self.log(
+            "Waiting for the onion service at the rendezvous point",
+            LogType::Info,
+        );
         let Rendezvous {
             tunnel,
             rendezvous2,
@@ -894,7 +893,10 @@ impl OnionConnector {
             .await
             .select_relay(&selection::middle_relays())?;
         let target = rendezvous_relay.as_circ_target()?;
-        info!("Using {} as the rendezvous point", rendezvous_relay.nickname);
+        info!(
+            "Using {} as the rendezvous point",
+            rendezvous_relay.nickname
+        );
         let (tunnel, _) = self.circuit_manager.build_tunnel_to(&target).await?;
 
         let cookie: RendCookie = rand::random();
@@ -943,13 +945,15 @@ impl OnionConnector {
                 &mut encoded,
             )
             .map_err(|error| {
-                    TorError::Internal(format!("Failed to encode INTRODUCE1 header: {error}"))
-                })?;
+                TorError::Internal(format!("Failed to encode INTRODUCE1 header: {error}"))
+            })?;
             encoded
         };
         let payload = {
             let link_specifiers = rendezvous.target.linkspecs().map_err(|error| {
-                TorError::Internal(format!("Failed to encode rendezvous link specifiers: {error}"))
+                TorError::Internal(format!(
+                    "Failed to encode rendezvous link specifiers: {error}"
+                ))
             })?;
             let payload = IntroduceHandshakePayload::new(
                 rendezvous.cookie,
@@ -989,7 +993,9 @@ impl OnionConnector {
             TorError::Onion("Introduction point closed the circuit before answering".to_string())
         })?;
         ack.success().map_err(|status| {
-            TorError::Onion(format!("Introduction point refused the introduction: {status:?}"))
+            TorError::Onion(format!(
+                "Introduction point refused the introduction: {status:?}"
+            ))
         })?;
         debug!("Introduction acknowledged");
         Ok(handshake)
@@ -1019,9 +1025,7 @@ pub(crate) fn verbatim_target(
 ) -> Result<VerbatimLinkSpecCircTarget<OwnedCircTarget>> {
     let chan_target =
         OwnedChanTargetBuilder::from_encoded_linkspecs(Strictness::Standard, link_specifiers)
-            .map_err(|error| {
-                TorError::Onion(format!("{what} is not a valid target: {error}"))
-            })?;
+            .map_err(|error| TorError::Onion(format!("{what} is not a valid target: {error}")))?;
     let mut builder = OwnedCircTarget::builder();
     *builder.chan_target() = chan_target;
     builder
@@ -1070,7 +1074,10 @@ mod tests {
     /// A shared random value covering `days` of periods from `from` onwards.
     fn srv(value: u8, from: u64, days: u64) -> ([u8; 32], Range<SystemTime>) {
         let start = SystemTime::UNIX_EPOCH + Duration::from_secs(from * 24 * 3600 + 12 * 3600);
-        ([value; 32], start..start + Duration::from_secs(days * 24 * 3600))
+        (
+            [value; 32],
+            start..start + Duration::from_secs(days * 24 * 3600),
+        )
     }
 
     /// What keeps a service reachable across a period boundary: a peer whose

@@ -48,9 +48,7 @@ pub(crate) fn console_logger(prefix: String) -> Logger {
 /// the rest of its logging goes rather than only in the console.
 pub(crate) fn js_logger(callback: js_sys::Function) -> Logger {
     let sink = JsCallback::new(callback);
-    Rc::new(move |message: &str, log_type: LogType| {
-        sink.call(&[message, level_name(log_type)])
-    })
+    Rc::new(move |message: &str, log_type: LogType| sink.call(&[message, level_name(log_type)]))
 }
 
 /// Drop every line, for a caller that asked for no logging at all.

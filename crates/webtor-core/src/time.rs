@@ -15,7 +15,6 @@ impl Instant {
         let now = performance_now_ms();
         Duration::from_secs_f64((now - self.0) / 1000.0)
     }
-
 }
 
 impl std::ops::Add<Duration> for Instant {

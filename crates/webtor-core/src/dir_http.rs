@@ -112,9 +112,10 @@ where
             })?;
             return parse_directory_status(header_text);
         }
-        let read = stream.read(&mut buffer).await.map_err(|e| {
-            TorError::Network(format!("Failed to read directory response: {e}"))
-        })?;
+        let read = stream
+            .read(&mut buffer)
+            .await
+            .map_err(|e| TorError::Network(format!("Failed to read directory response: {e}")))?;
         if read == 0 {
             return Err(TorError::ConsensusFetch(
                 "Directory closed the stream before answering".to_string(),
@@ -180,9 +181,10 @@ where
         }
     }
 
-    let (body_start, content_length) = directory_response_metadata(&response)?.ok_or_else(|| {
-        TorError::ConsensusFetch("Directory response had incomplete HTTP headers".to_string())
-    })?;
+    let (body_start, content_length) =
+        directory_response_metadata(&response)?.ok_or_else(|| {
+            TorError::ConsensusFetch("Directory response had incomplete HTTP headers".to_string())
+        })?;
     if let Some(content_length) = content_length {
         let actual_length = response.len().saturating_sub(body_start);
         if actual_length != content_length {
@@ -283,7 +285,7 @@ fn decode_directory_response(response: &[u8]) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flate2::{write::ZlibEncoder, Compression};
+    use flate2::{Compression, write::ZlibEncoder};
     use std::io::Write;
 
     #[test]

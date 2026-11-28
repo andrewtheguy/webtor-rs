@@ -204,10 +204,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for KcpStream<S> {
             }
             Err(kcp::Error::RecvQueueEmpty) => {}
             Err(e) => {
-                return Poll::Ready(Err(io::Error::other(format!(
-                    "KCP recv error: {:?}",
-                    e
-                ))))
+                return Poll::Ready(Err(io::Error::other(format!("KCP recv error: {:?}", e))));
             }
         }
 
@@ -255,10 +252,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for KcpStream<S> {
                         cx.waker().wake_by_ref();
                         Poll::Pending
                     }
-                    Err(e) => Poll::Ready(Err(io::Error::other(format!(
-                        "KCP recv error: {:?}",
-                        e
-                    )))),
+                    Err(e) => {
+                        Poll::Ready(Err(io::Error::other(format!("KCP recv error: {:?}", e))))
+                    }
                 }
             }
             Poll::Ready(Err(e)) => {
@@ -296,10 +292,7 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for KcpStream<S> {
 
                 // Force flush to produce output immediately
                 if let Err(e) = self.kcp.flush() {
-                    return Poll::Ready(Err(io::Error::other(format!(
-                        "KCP flush error: {:?}",
-                        e
-                    ))));
+                    return Poll::Ready(Err(io::Error::other(format!("KCP flush error: {:?}", e))));
                 }
 
                 // KCP owns the bytes now, so this always reports them
@@ -314,24 +307,17 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for KcpStream<S> {
                     _ => Poll::Ready(Ok(n)),
                 }
             }
-            Err(e) => Poll::Ready(Err(io::Error::other(format!(
-                "KCP send error: {:?}",
-                e
-            )))),
+            Err(e) => Poll::Ready(Err(io::Error::other(format!("KCP send error: {:?}", e)))),
         }
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         let current = self.current_ms();
         if let Err(e) = self.kcp.update(current) {
-            return Poll::Ready(Err(io::Error::other(format!(
-                "KCP update error: {e:?}"
-            ))));
+            return Poll::Ready(Err(io::Error::other(format!("KCP update error: {e:?}"))));
         }
         if let Err(e) = self.kcp.flush() {
-            return Poll::Ready(Err(io::Error::other(format!(
-                "KCP flush error: {e:?}"
-            ))));
+            return Poll::Ready(Err(io::Error::other(format!("KCP flush error: {e:?}"))));
         }
         self.drain_output(cx)
     }

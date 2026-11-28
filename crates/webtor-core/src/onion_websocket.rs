@@ -291,7 +291,7 @@ impl WebSocketReader {
                     return Err(ws_error(
                         "WebSocket receive failed",
                         format!("unexpected frame opcode {opcode:#x}"),
-                    ))
+                    ));
                 }
             }
             if message.len() > self.max_message_bytes {
@@ -389,7 +389,8 @@ impl WebSocketReader {
 mod tests {
     use super::*;
 
-    const ONION: &str = "ws://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/ws/private?a=1";
+    const ONION: &str =
+        "ws://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/ws/private?a=1";
 
     fn pairs(headers: &[(&str, &str)]) -> Vec<(String, String)> {
         headers
@@ -404,7 +405,10 @@ mod tests {
         let request = upgrade_request(
             &url,
             "dGhlIHNhbXBsZSBub25jZQ==",
-            &pairs(&[("Cookie", "session=abc"), ("Origin", "http://example.onion")]),
+            &pairs(&[
+                ("Cookie", "session=abc"),
+                ("Origin", "http://example.onion"),
+            ]),
         )
         .unwrap();
         assert_eq!(
@@ -420,25 +424,46 @@ mod tests {
     #[test]
     fn upgrade_request_refuses_a_header_the_upgrade_sets() {
         let url = OnionUrl::parse(ONION).unwrap();
-        for name in ["Host", "upgrade", "Sec-WebSocket-Key", "CONNECTION", "Sec-WebSocket-Extensions"] {
+        for name in [
+            "Host",
+            "upgrade",
+            "Sec-WebSocket-Key",
+            "CONNECTION",
+            "Sec-WebSocket-Extensions",
+        ] {
             let error = upgrade_request(&url, "key", &pairs(&[(name, "x")])).unwrap_err();
-            assert!(error.to_string().contains("set by the upgrade"), "{name}: {error}");
+            assert!(
+                error.to_string().contains("set by the upgrade"),
+                "{name}: {error}"
+            );
         }
     }
 
     #[test]
     fn upgrade_request_refuses_a_line_break() {
         let url = OnionUrl::parse(ONION).unwrap();
-        let error = upgrade_request(&url, "key", &pairs(&[("Cookie", "a\r\nHost: evil")])).unwrap_err();
+        let error =
+            upgrade_request(&url, "key", &pairs(&[("Cookie", "a\r\nHost: evil")])).unwrap_err();
         assert!(error.to_string().contains("line break"), "{error}");
     }
 
     #[test]
     fn upgrade_request_refuses_a_name_that_is_not_a_token() {
         let url = OnionUrl::parse(ONION).unwrap();
-        for name in ["", "Bad:Name", "Bad Name", "Bad\r\nName", "Bad\"Name", "Bäd", "Bad\u{7f}"] {
+        for name in [
+            "",
+            "Bad:Name",
+            "Bad Name",
+            "Bad\r\nName",
+            "Bad\"Name",
+            "Bäd",
+            "Bad\u{7f}",
+        ] {
             let error = upgrade_request(&url, "key", &pairs(&[(name, "x")])).unwrap_err();
-            assert!(error.to_string().contains("not a token"), "{name:?}: {error}");
+            assert!(
+                error.to_string().contains("not a token"),
+                "{name:?}: {error}"
+            );
         }
         upgrade_request(&url, "key", &pairs(&[("X-Ok_Name.1!#$%&'*+^`|~", "x")])).unwrap();
     }

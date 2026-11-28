@@ -51,11 +51,9 @@ impl UncheckedConsensus {
         let (_, _, timebound) = MdConsensus::parse(body).map_err(|error| {
             TorError::serialization(format!("Failed to parse consensus: {}", error))
         })?;
-        let unvalidated = timebound
-            .if_valid_at(&now)
-            .map_err(|error| {
-                TorError::ConsensusFetch(format!("Consensus timeliness check failed: {}", error))
-            })?;
+        let unvalidated = timebound.if_valid_at(&now).map_err(|error| {
+            TorError::ConsensusFetch(format!("Consensus timeliness check failed: {}", error))
+        })?;
         Ok(Self { unvalidated })
     }
 
@@ -127,14 +125,20 @@ pub(crate) fn parse_authority_certs(body: &str, now: SystemTime) -> Result<Vec<A
         let cert = match cert.check_signature() {
             Ok(cert) => cert,
             Err(error) => {
-                warn!("Skipping authority certificate with a bad signature: {}", error);
+                warn!(
+                    "Skipping authority certificate with a bad signature: {}",
+                    error
+                );
                 continue;
             }
         };
         let cert = match cert.if_valid_at(&now) {
             Ok(cert) => cert,
             Err(error) => {
-                warn!("Skipping authority certificate that is not timely: {}", error);
+                warn!(
+                    "Skipping authority certificate that is not timely: {}",
+                    error
+                );
                 continue;
             }
         };
@@ -185,16 +189,17 @@ mod tests {
 
     #[test]
     fn garbage_certificates_are_dropped() {
-        assert!(parse_authority_certs("not a certificate\n", SystemTime::UNIX_EPOCH)
-            .map(|certs| certs.is_empty())
-            .unwrap_or(true));
+        assert!(
+            parse_authority_certs("not a certificate\n", SystemTime::UNIX_EPOCH)
+                .map(|certs| certs.is_empty())
+                .unwrap_or(true)
+        );
     }
 
     #[test]
     fn a_consensus_that_is_not_a_consensus_is_rejected() {
-        let error =
-            UncheckedConsensus::parse("network-status-version 3\n", SystemTime::UNIX_EPOCH)
-                .unwrap_err();
+        let error = UncheckedConsensus::parse("network-status-version 3\n", SystemTime::UNIX_EPOCH)
+            .unwrap_err();
         assert!(error.to_string().contains("consensus"), "{}", error);
     }
 }

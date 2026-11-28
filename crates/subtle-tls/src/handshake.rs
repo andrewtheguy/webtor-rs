@@ -394,10 +394,16 @@ impl HandshakeState {
         let master_secret = Hkdf::extract(&derived_secret, &zero_key)?;
 
         // Client/Server application traffic secrets
-        self.client_app_secret =
-            Some(Hkdf::derive_secret(&master_secret, "c ap traffic", &transcript_hash)?);
-        self.server_app_secret =
-            Some(Hkdf::derive_secret(&master_secret, "s ap traffic", &transcript_hash)?);
+        self.client_app_secret = Some(Hkdf::derive_secret(
+            &master_secret,
+            "c ap traffic",
+            &transcript_hash,
+        )?);
+        self.server_app_secret = Some(Hkdf::derive_secret(
+            &master_secret,
+            "s ap traffic",
+            &transcript_hash,
+        )?);
 
         debug!("Derived application traffic secrets");
         Ok(())

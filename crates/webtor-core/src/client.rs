@@ -9,15 +9,15 @@ use crate::circuit::CircuitManager;
 use crate::config::{LogType, TorClientOptions};
 use crate::directory::DirectoryManager;
 use crate::error::{Result, TorError};
-use crate::http::{build_request, execute_request, HttpRequest, HttpResponse};
-use crate::onion_url::OnionUrl;
+use crate::http::{HttpRequest, HttpResponse, build_request, execute_request};
 use crate::onion::OnionConnector;
 use crate::onion_service::{OnionService, OnionServiceOptions};
+use crate::onion_url::OnionUrl;
 use crate::relay::RelayManager;
 use crate::retry::with_timeout;
+use async_lock::{Mutex, RwLock};
 use std::rc::Rc;
 use std::sync::Arc;
-use async_lock::{Mutex, RwLock};
 use tor_proto::client::stream::DataStream;
 use tracing::{error, info, warn};
 
