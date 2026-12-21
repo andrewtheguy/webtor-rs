@@ -163,10 +163,28 @@ pub(crate) fn parse_authority_certs(body: &str, now: SystemTime) -> Result<Vec<A
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     #[test]
     fn authority_fingerprints_decode() {
         assert_eq!(trusted_authorities().len(), AUTHORITY_V3IDENTS.len());
+    }
+
+    #[test]
+    fn the_snapshot_tool_pins_the_same_authorities() {
+        // tests/tools/fetch-directory.ts checks a consensus's signatures the
+        // way this module does; if the two sets drift, it builds snapshots
+        // the client refuses, or refuses consensuses the client accepts.
+        let tool = include_str!("../../../tests/tools/fetch-directory.ts");
+        let start = tool
+            .find("const AUTHORITY_V3IDENTS")
+            .expect("the tool names its authority set");
+        let end = start + tool[start..].find("]);").expect("the set ends");
+        let pinned: BTreeSet<&str> = tool[start..end]
+            .split('\'')
+            .filter(|token| token.len() == 40 && token.bytes().all(|b| b.is_ascii_hexdigit()))
+            .collect();
+        assert_eq!(pinned, AUTHORITY_V3IDENTS.into_iter().collect());
     }
 
     #[test]

@@ -28,10 +28,10 @@ import zlib from 'node:zlib';
 /** Directory authorities that serve their DirPort over plain HTTP. */
 const AUTHORITIES = [
   'http://45.66.35.11:80', // dizum
-  'http://204.13.164.118:80', // bastet
+  'http://204.13.164.118:80', // sekhmet
   'http://131.188.40.189:80', // gabelmoo
   'http://199.58.81.140:80', // longclaw
-  'http://171.25.193.9:443', // maatuska (plain HTTP on 443)
+  'http://91.223.231.13:443', // maatuska (plain HTTP on 443)
 ];
 
 const CONSENSUS_PATH = '/tor/status-vote/current/consensus-microdesc.z';
@@ -42,7 +42,6 @@ const CONSENSUS_PATH = '/tor/status-vote/current/consensus-microdesc.z';
  * and the consensus needs a strict majority of these to be installable.
  */
 const AUTHORITY_V3IDENTS = new Set([
-  '27102BC123E7AF1D4741AE047E160C91ADC76B21', // bastet
   '0232AF901C31A04EE9848595AF9BB7620D4C5B2E', // dannenberg
   'E8A9C45EDE6D711294FADF8E7951F4DE6CA56B58', // dizum
   '70849B868D606BAECFB6128C5E3D782029AA394F', // faravahar
@@ -50,6 +49,7 @@ const AUTHORITY_V3IDENTS = new Set([
   '23D15D965BC35114467363C165C4F724B64B4F66', // longclaw
   '49015F787433103580E3B66A1707A00E60F2D15B', // maatuska
   'F533C81CEF0BC0267857C99B2F471ADF249FA232', // moria1
+  'E30CF7B3DFA63FBDC5FC9E46EC75C543AB6D7403', // sekhmet
   '2F3DF9CA0E5D36F2685A2DA67184EB8DCB8CBA8C', // tor26
 ]);
 /** A consensus is only installable with a strict majority of signatures. */
