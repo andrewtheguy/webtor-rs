@@ -11,6 +11,8 @@
 //! streams ([`TorClient::open_stream`]) and, through [`onion_websocket`],
 //! speaks RFC 6455 over one.
 
+#![forbid(unsafe_code)]
+
 mod authority;
 mod bridge;
 mod circuit;

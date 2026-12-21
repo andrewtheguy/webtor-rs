@@ -9,6 +9,8 @@
 //! nothing more. Everything is pure Rust, so the record layer can encrypt from
 //! `poll_read`/`poll_write`.
 
+#![forbid(unsafe_code)]
+
 pub mod crypto;
 pub mod error;
 pub mod handshake;

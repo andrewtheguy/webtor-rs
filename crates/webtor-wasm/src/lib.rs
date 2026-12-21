@@ -6,6 +6,8 @@
 //! circuit is encrypted end to end. `https://` and `wss://` are therefore
 //! refused rather than tolerated.
 
+#![forbid(unsafe_code)]
+
 mod js_callback;
 mod logging;
 mod options;

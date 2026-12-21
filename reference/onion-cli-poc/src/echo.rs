@@ -68,7 +68,7 @@ async fn answer(request: StreamRequest, port: u16) -> Result<()> {
     // something this service does not publish, and is refused rather than
     // quietly answered on the wrong port.
     match request.request() {
-        IncomingStreamRequest::Begin(begin) if begin.port() == port => {}
+        IncomingStreamRequest::Begin(begin) if begin.port().get() == port => {}
         other => {
             log::warn!("refusing an unexpected stream request: {other:?}");
             return request

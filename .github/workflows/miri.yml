@@ -1,0 +1,35 @@
+name: Miri
+
+# The workspace's native tests under Miri, through scripts/miri.sh: the crates
+# forbid `unsafe`, so this checks the unsafe in their dependencies along the
+# paths the tests drive. The script installs its pinned nightly itself.
+on:
+  push:
+    paths:
+      - "**.rs"
+      - "**/Cargo.toml"
+      - Cargo.lock
+      # authority.rs's tests check the snapshot tool's authority set.
+      - tests/tools/fetch-directory.ts
+      - scripts/miri.sh
+      - .github/workflows/miri.yml
+  pull_request:
+    paths:
+      - "**.rs"
+      - "**/Cargo.toml"
+      - Cargo.lock
+      # authority.rs's tests check the snapshot tool's authority set.
+      - tests/tools/fetch-directory.ts
+      - scripts/miri.sh
+      - .github/workflows/miri.yml
+
+jobs:
+  miri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: miri
+      - name: Miri
+        run: scripts/miri.sh

@@ -6,6 +6,7 @@ use crate::smux::SmuxStream;
 use crate::turbotunnel::{Dial, TurboSession};
 use crate::websocket::WebSocketStream;
 use futures::{AsyncRead, AsyncWrite, FutureExt};
+use send_wrapper::SendWrapper;
 use std::borrow::Cow;
 use std::io;
 use std::pin::Pin;
@@ -16,13 +17,12 @@ use subtle_tls::TlsStream;
 type SnowflakeWsStack = SmuxStream<KcpStream<TurboSession<WebSocketStream>>>;
 
 pub(crate) struct SnowflakeWsStream {
-    inner: TlsStream<SnowflakeWsStack>,
+    /// The stack holds browser objects, which are not `Send`, and tor-proto
+    /// asks for a `Send` channel stream. The wrapper supplies it, and panics
+    /// if the stream is ever used or dropped off the thread that made it,
+    /// which a single-threaded browser never does.
+    inner: SendWrapper<TlsStream<SnowflakeWsStack>>,
 }
-
-// Browser WASM is single-threaded; Arti requires channel streams to be Send.
-// Threaded WASM is not, so it gets no such claim and fails to compile instead.
-#[cfg(not(target_feature = "atomics"))]
-unsafe impl Send for SnowflakeWsStream {}
 
 impl SnowflakeWsStream {
     pub(crate) async fn connect(url: &str) -> Result<Self> {
@@ -40,7 +40,9 @@ impl SnowflakeWsStream {
         let inner = TlsStream::connect(smux, "www.example.com")
             .await
             .map_err(|error| TorError::tls(format!("Snowflake TLS failed: {error}")))?;
-        Ok(Self { inner })
+        Ok(Self {
+            inner: SendWrapper::new(inner),
+        })
     }
 }
 
@@ -72,7 +74,7 @@ impl AsyncRead for SnowflakeWsStream {
         context: &mut Context<'_>,
         buffer: &mut [u8],
     ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.inner).poll_read(context, buffer)
+        Pin::new(&mut *self.inner).poll_read(context, buffer)
     }
 }
 
@@ -82,14 +84,14 @@ impl AsyncWrite for SnowflakeWsStream {
         context: &mut Context<'_>,
         buffer: &[u8],
     ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.inner).poll_write(context, buffer)
+        Pin::new(&mut *self.inner).poll_write(context, buffer)
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.inner).poll_flush(context)
+        Pin::new(&mut *self.inner).poll_flush(context)
     }
 
     fn poll_close(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.inner).poll_close(context)
+        Pin::new(&mut *self.inner).poll_close(context)
     }
 }

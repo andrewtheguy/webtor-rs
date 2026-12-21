@@ -24,7 +24,7 @@ use std::time::{Duration, SystemTime};
 use tor_checkable::{ExternallySigned, Timebound};
 use tor_netdoc::AllowAnnotations;
 use tor_netdoc::doc::microdesc::MicrodescReader;
-use tor_netdoc::doc::netstatus::{MdConsensus, RelayWeight};
+use tor_netdoc::doc::netstatus::MdConsensus;
 use tor_proto::channel::Channel;
 use tor_proto::client::ClientTunnel;
 use tor_proto::client::circuit::TimeoutEstimator;
@@ -577,7 +577,7 @@ fn select_microdescriptor_digests(consensus: &MdConsensus) -> Result<Vec<[u8; 32
             router.is_flagged_fast()
                 && router.is_flagged_stable()
                 && router.is_flagged_v2dir()
-                && router.weight().is_nonzero()
+                && router.bandwidth().is_nonzero()
         })
         .map(|router| *router.md_digest())
         .collect();
@@ -698,7 +698,7 @@ fn process_directory_documents(
                 ntor_onion_key,
             );
             relay.ed25519_identity = Some(hex::encode(microdescriptor.ed25519_id().as_bytes()));
-            relay.consensus_weight = relay_weight_value(router.weight());
+            relay.consensus_weight = router.bandwidth().value();
             relays.push(relay);
         }
     }
@@ -749,13 +749,6 @@ fn index_microdescriptors(body: &str) -> HashMap<[u8; 32], String> {
         known.insert(*annotated.md().digest(), text);
     }
     known
-}
-
-fn relay_weight_value(weight: &RelayWeight) -> u32 {
-    match weight {
-        RelayWeight::Unmeasured(value) | RelayWeight::Measured(value) => *value,
-        _ => 0,
-    }
 }
 
 fn encode_microdescriptor_digest(digest: &[u8; 32]) -> String {
