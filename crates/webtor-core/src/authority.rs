@@ -180,9 +180,12 @@ mod tests {
             .find("const AUTHORITY_V3IDENTS")
             .expect("the tool names its authority set");
         let end = start + tool[start..].find("]);").expect("the set ends");
+        // An entry is a line that opens with its quoted fingerprint, so one
+        // commented out with `//` is not counted as pinned.
         let pinned: BTreeSet<&str> = tool[start..end]
-            .split('\'')
-            .filter(|token| token.len() == 40 && token.bytes().all(|b| b.is_ascii_hexdigit()))
+            .lines()
+            .filter_map(|line| line.trim_start().strip_prefix('\'')?.split_once('\''))
+            .map(|(fingerprint, _)| fingerprint)
             .collect();
         assert_eq!(pinned, AUTHORITY_V3IDENTS.into_iter().collect());
     }
