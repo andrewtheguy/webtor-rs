@@ -181,7 +181,9 @@ mod tests {
             .expect("the tool names its authority set");
         let end = start + tool[start..].find("]);").expect("the set ends");
         // An entry is a line that opens with its quoted fingerprint, so one
-        // commented out with `//` is not counted as pinned.
+        // commented out with `//` is not counted as pinned. This reads text,
+        // not TypeScript: an entry inside a `/* */` block still counts, so
+        // drop a retired authority's line instead of commenting it out.
         let pinned: BTreeSet<&str> = tool[start..end]
             .lines()
             .filter_map(|line| line.trim_start().strip_prefix('\'')?.split_once('\''))
