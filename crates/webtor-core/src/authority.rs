@@ -7,6 +7,8 @@
 //! keys themselves are the trust anchor and are pinned here.
 
 use crate::error::{Result, TorError};
+use serde::Deserialize;
+use std::sync::LazyLock;
 use std::time::SystemTime;
 use tor_checkable::{ExternallySigned, SelfSigned, TimeBound};
 use tor_llcrypto::pk::rsa::RsaIdentity;
@@ -16,25 +18,30 @@ use tracing::{debug, warn};
 
 /// v3 identity fingerprints of the directory authorities, the same set Arti
 /// ships in `tor-dircommon`. A consensus must carry good signatures from a
-/// strict majority of these — anything else is not the Tor network.
-const AUTHORITY_V3IDENTS: [&str; 9] = [
-    "0232AF901C31A04EE9848595AF9BB7620D4C5B2E", // dannenberg
-    "E8A9C45EDE6D711294FADF8E7951F4DE6CA56B58", // dizum
-    "70849B868D606BAECFB6128C5E3D782029AA394F", // faravahar
-    "ED03BB616EB2F60BEC80151114BB25CEF515B226", // gabelmoo
-    "23D15D965BC35114467363C165C4F724B64B4F66", // longclaw
-    "49015F787433103580E3B66A1707A00E60F2D15B", // maatuska
-    "F533C81CEF0BC0267857C99B2F471ADF249FA232", // moria1
-    "E30CF7B3DFA63FBDC5FC9E46EC75C543AB6D7403", // sekhmet
-    "2F3DF9CA0E5D36F2685A2DA67184EB8DCB8CBA8C", // tor26
-];
+/// strict majority of these — anything else is not the Tor network. The list
+/// lives in a JSON file so `tests/tools/fetch-directory.ts` pins the same set.
+const AUTHORITIES_JSON: &str = include_str!("authorities.json");
 
-/// The pinned authority identities, decoded.
-fn trusted_authorities() -> Vec<RsaIdentity> {
-    AUTHORITY_V3IDENTS
-        .iter()
-        .map(|hex| RsaIdentity::from_hex(hex).expect("authority fingerprint is not valid hex"))
-        .collect()
+/// One entry of [`AUTHORITIES_JSON`]; its `name` is for readers only.
+#[derive(Deserialize)]
+struct Authority {
+    v3ident: String,
+}
+
+/// The pinned authority identities, decoded once.
+fn trusted_authorities() -> &'static [RsaIdentity] {
+    static TRUSTED: LazyLock<Vec<RsaIdentity>> = LazyLock::new(|| {
+        let authorities: Vec<Authority> =
+            serde_json::from_str(AUTHORITIES_JSON).expect("authorities.json is not valid");
+        authorities
+            .iter()
+            .map(|authority| {
+                RsaIdentity::from_hex(&authority.v3ident)
+                    .expect("authority fingerprint is not valid hex")
+            })
+            .collect()
+    });
+    &TRUSTED
 }
 
 /// A parsed, timely consensus that has not had its signatures checked, and so
@@ -71,7 +78,7 @@ impl UncheckedConsensus {
     /// Check that a strict majority of the pinned authorities signed this
     /// consensus, using `certs`, and return the consensus it protects.
     pub(crate) fn validate(self, certs: &[AuthCert]) -> Result<MdConsensus> {
-        let n_authorities = AUTHORITY_V3IDENTS.len();
+        let n_authorities = trusted_authorities().len();
         self.unvalidated
             .set_n_authorities(n_authorities)
             .check_signature(certs)
@@ -166,42 +173,20 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn authority_fingerprints_decode() {
-        assert_eq!(trusted_authorities().len(), AUTHORITY_V3IDENTS.len());
-    }
-
-    #[test]
-    fn the_snapshot_tool_pins_the_same_authorities() {
-        // tests/tools/fetch-directory.ts checks a consensus's signatures the
-        // way this module does; if the two sets drift, it builds snapshots
-        // the client refuses, or refuses consensuses the client accepts.
-        let tool = include_str!("../../../tests/tools/fetch-directory.ts");
-        let start = tool
-            .find("const AUTHORITY_V3IDENTS")
-            .expect("the tool names its authority set");
-        let end = start + tool[start..].find("]);").expect("the set ends");
-        // An entry is a line that opens with its quoted fingerprint, so one
-        // commented out with `//` is not counted as pinned. This reads text,
-        // not TypeScript: an entry inside a `/* */` block still counts, so
-        // drop a retired authority's line instead of commenting it out.
-        let pinned: BTreeSet<&str> = tool[start..end]
-            .lines()
-            .filter_map(|line| line.trim_start().strip_prefix('\'')?.split_once('\''))
-            .map(|(fingerprint, _)| fingerprint)
-            .collect();
-        assert_eq!(pinned, AUTHORITY_V3IDENTS.into_iter().collect());
+    fn authorities_are_nine_distinct_identities() {
+        let trusted = trusted_authorities();
+        let distinct: BTreeSet<_> = trusted.iter().collect();
+        assert_eq!((trusted.len(), distinct.len()), (9, 9));
     }
 
     #[test]
     fn certs_path_is_sorted_lowercase_hex() {
-        let ids = |id: &str, sk: &str| AuthCertKeyIds {
-            id_fingerprint: RsaIdentity::from_hex(id).unwrap(),
-            sk_fingerprint: RsaIdentity::from_hex(sk).unwrap(),
+        let trusted = trusted_authorities();
+        let ids = |id: usize, sk: usize| AuthCertKeyIds {
+            id_fingerprint: trusted[id],
+            sk_fingerprint: trusted[sk],
         };
-        let path = authority_certs_path(&[
-            ids(AUTHORITY_V3IDENTS[8], AUTHORITY_V3IDENTS[0]),
-            ids(AUTHORITY_V3IDENTS[1], AUTHORITY_V3IDENTS[2]),
-        ]);
+        let path = authority_certs_path(&[ids(8, 0), ids(1, 2)]);
         assert_eq!(
             path,
             "/tor/keys/fp-sk/\

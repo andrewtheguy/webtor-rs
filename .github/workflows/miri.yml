@@ -9,8 +9,8 @@ on:
       - "**.rs"
       - "**/Cargo.toml"
       - Cargo.lock
-      # authority.rs's tests check the snapshot tool's authority set.
-      - tests/tools/fetch-directory.ts
+      # authority.rs reads it with include_str!.
+      - crates/webtor-core/src/authorities.json
       - scripts/miri.sh
       - .github/workflows/miri.yml
   pull_request:
@@ -18,8 +18,8 @@ on:
       - "**.rs"
       - "**/Cargo.toml"
       - Cargo.lock
-      # authority.rs's tests check the snapshot tool's authority set.
-      - tests/tools/fetch-directory.ts
+      # authority.rs reads it with include_str!.
+      - crates/webtor-core/src/authorities.json
       - scripts/miri.sh
       - .github/workflows/miri.yml
 
