@@ -24,6 +24,9 @@ import { writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import authorities from '../../crates/webtor-core/src/authorities.json' with {
+  type: 'json',
+};
 
 /** Directory authorities that serve their DirPort over plain HTTP. */
 const AUTHORITIES = [
@@ -37,21 +40,13 @@ const AUTHORITIES = [
 const CONSENSUS_PATH = '/tor/status-vote/current/consensus-microdesc.z';
 
 /**
- * v3 identity fingerprints of the directory authorities, matching the pinned
- * set in `crates/webtor-core/src/authority.rs`. A signature from anyone else is ignored,
- * and the consensus needs a strict majority of these to be installable.
+ * v3 identity fingerprints of the directory authorities: the client's pinned
+ * set, read from the same file. A signature from anyone else is ignored, and
+ * the consensus needs a strict majority of these to be installable.
  */
-const AUTHORITY_V3IDENTS = new Set([
-  '0232AF901C31A04EE9848595AF9BB7620D4C5B2E', // dannenberg
-  'E8A9C45EDE6D711294FADF8E7951F4DE6CA56B58', // dizum
-  '70849B868D606BAECFB6128C5E3D782029AA394F', // faravahar
-  'ED03BB616EB2F60BEC80151114BB25CEF515B226', // gabelmoo
-  '23D15D965BC35114467363C165C4F724B64B4F66', // longclaw
-  '49015F787433103580E3B66A1707A00E60F2D15B', // maatuska
-  'F533C81CEF0BC0267857C99B2F471ADF249FA232', // moria1
-  'E30CF7B3DFA63FBDC5FC9E46EC75C543AB6D7403', // sekhmet
-  '2F3DF9CA0E5D36F2685A2DA67184EB8DCB8CBA8C', // tor26
-]);
+const AUTHORITY_V3IDENTS = new Set(
+  authorities.map(({ v3ident }) => v3ident.toUpperCase()),
+);
 /** A consensus is only installable with a strict majority of signatures. */
 const CONSENSUS_THRESHOLD = Math.floor(AUTHORITY_V3IDENTS.size / 2) + 1;
 const REQUEST_TIMEOUT_MS = 60_000;
