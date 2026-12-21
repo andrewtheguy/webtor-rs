@@ -138,6 +138,7 @@ impl HsDirPlacement {
     pub(crate) fn of(consensus: &MdConsensus) -> Self {
         let minutes = consensus
             .params()
+            .without_defaults()
             .get("hsdir_interval")
             .copied()
             .unwrap_or(HSDIR_INTERVAL_DEFAULT_MINUTES)

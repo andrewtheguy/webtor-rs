@@ -15,7 +15,7 @@ use x25519_dalek::{EphemeralSecret, PublicKey as X25519PublicKey};
 /// Generate random bytes
 pub fn random_bytes(len: usize) -> Result<Vec<u8>> {
     let mut buf = vec![0u8; len];
-    getrandom::getrandom(&mut buf)
+    getrandom::fill(&mut buf)
         .map_err(|e| TlsError::crypto(format!("Failed to generate random bytes: {}", e)))?;
     Ok(buf)
 }
@@ -28,14 +28,14 @@ pub struct X25519KeyPair {
 
 impl X25519KeyPair {
     /// Generate a new X25519 key pair
-    pub fn generate() -> Result<Self> {
-        let secret = EphemeralSecret::random_from_rng(rand::rngs::OsRng);
+    pub fn generate() -> Self {
+        let secret = EphemeralSecret::random();
         let public = X25519PublicKey::from(&secret);
 
-        Ok(Self {
+        Self {
             secret,
             public_key_bytes: public.as_bytes().to_vec(),
-        })
+        }
     }
 
     /// Derive shared secret from peer's public key
@@ -60,26 +60,17 @@ pub struct Cipher {
 impl Cipher {
     /// Create a cipher from a 32-byte key
     pub fn new(key_bytes: &[u8]) -> Result<Self> {
-        if key_bytes.len() != 32 {
-            return Err(TlsError::crypto("ChaCha20-Poly1305 requires 32-byte key"));
-        }
-
-        let key = chacha20poly1305::Key::from_slice(key_bytes);
-        Ok(Self {
-            cipher: ChaCha20Poly1305::new(key),
-        })
+        let cipher = ChaCha20Poly1305::new_from_slice(key_bytes)
+            .map_err(|_| TlsError::crypto("ChaCha20-Poly1305 requires 32-byte key"))?;
+        Ok(Self { cipher })
     }
 
     /// Encrypt plaintext with the given nonce and additional data.
     /// Returns ciphertext with the 16-byte authentication tag appended.
     pub fn encrypt(&self, nonce: &[u8], aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>> {
-        if nonce.len() != 12 {
-            return Err(TlsError::crypto("ChaCha20-Poly1305 requires 12-byte nonce"));
-        }
-
         self.cipher
             .encrypt(
-                Nonce::from_slice(nonce),
+                &nonce_from(nonce)?,
                 Payload {
                     msg: plaintext,
                     aad,
@@ -90,16 +81,14 @@ impl Cipher {
 
     /// Decrypt ciphertext (with tag appended) using the given nonce and additional data
     pub fn decrypt(&self, nonce: &[u8], aad: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>> {
-        if nonce.len() != 12 {
-            return Err(TlsError::crypto("ChaCha20-Poly1305 requires 12-byte nonce"));
-        }
+        let nonce = nonce_from(nonce)?;
         if ciphertext.len() < 16 {
             return Err(TlsError::crypto("Ciphertext too short (missing tag)"));
         }
 
         self.cipher
             .decrypt(
-                Nonce::from_slice(nonce),
+                &nonce,
                 Payload {
                     msg: ciphertext,
                     aad,
@@ -109,6 +98,10 @@ impl Cipher {
     }
 }
 
+fn nonce_from(nonce: &[u8]) -> Result<Nonce> {
+    Nonce::try_from(nonce).map_err(|_| TlsError::crypto("ChaCha20-Poly1305 requires 12-byte nonce"))
+}
+
 /// SHA-256 hash
 pub fn sha256(data: &[u8]) -> Vec<u8> {
     Sha256::digest(data).to_vec()
@@ -116,7 +109,7 @@ pub fn sha256(data: &[u8]) -> Vec<u8> {
 
 /// HMAC-SHA256
 pub fn hmac_sha256(key: &[u8], data: &[u8]) -> Result<Vec<u8>> {
-    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key)
+    let mut mac = Hmac::<Sha256>::new_from_slice(key)
         .map_err(|_| TlsError::crypto("Invalid HMAC key length"))?;
     mac.update(data);
     Ok(mac.finalize().into_bytes().to_vec())
@@ -203,8 +196,8 @@ mod tests {
 
     #[test]
     fn x25519_key_exchange_agrees() {
-        let alice = X25519KeyPair::generate().unwrap();
-        let bob = X25519KeyPair::generate().unwrap();
+        let alice = X25519KeyPair::generate();
+        let bob = X25519KeyPair::generate();
         let alice_public = alice.public_key_bytes.clone();
         let bob_public = bob.public_key_bytes.clone();
 

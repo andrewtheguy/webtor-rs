@@ -7,16 +7,15 @@ license = "MIT"
 description = "Minimal TLS 1.3 client for webtor's Tor link channel in WASM"
 
 [dependencies]
-futures = "0.3"
-thiserror = "1.0"
-tracing = { version = "0.1", features = ["release_max_level_info"] }
+futures = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
 
-getrandom = { version = "0.2", features = ["js"] }
-chacha20poly1305 = "0.10"
-hmac = "0.12"
-sha2 = "0.10"
-x25519-dalek = { version = "2.0", features = ["static_secrets"] }
-rand = "0.8"
+getrandom = { version = "0.4", features = ["wasm_js"] }
+chacha20poly1305 = "0.11"
+hmac = "0.13"
+sha2 = "0.11"
+x25519-dalek = { version = "3", features = ["getrandom"] }
 
 # Tor runtime compatibility traits
-tor-rtcompat = { version = "0.45.0", default-features = false }
+tor-rtcompat = { workspace = true }

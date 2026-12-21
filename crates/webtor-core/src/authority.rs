@@ -18,7 +18,6 @@ use tracing::{debug, warn};
 /// ships in `tor-dircommon`. A consensus must carry good signatures from a
 /// strict majority of these — anything else is not the Tor network.
 const AUTHORITY_V3IDENTS: [&str; 9] = [
-    "27102BC123E7AF1D4741AE047E160C91ADC76B21", // bastet
     "0232AF901C31A04EE9848595AF9BB7620D4C5B2E", // dannenberg
     "E8A9C45EDE6D711294FADF8E7951F4DE6CA56B58", // dizum
     "70849B868D606BAECFB6128C5E3D782029AA394F", // faravahar
@@ -26,6 +25,7 @@ const AUTHORITY_V3IDENTS: [&str; 9] = [
     "23D15D965BC35114467363C165C4F724B64B4F66", // longclaw
     "49015F787433103580E3B66A1707A00E60F2D15B", // maatuska
     "F533C81CEF0BC0267857C99B2F471ADF249FA232", // moria1
+    "E30CF7B3DFA63FBDC5FC9E46EC75C543AB6D7403", // sekhmet
     "2F3DF9CA0E5D36F2685A2DA67184EB8DCB8CBA8C", // tor26
 ];
 
@@ -182,8 +182,8 @@ mod tests {
         assert_eq!(
             path,
             "/tor/keys/fp-sk/\
-             0232af901c31a04ee9848595af9bb7620d4c5b2e-e8a9c45ede6d711294fadf8e7951f4de6ca56b58+\
-             2f3df9ca0e5d36f2685a2da67184eb8dcb8cba8c-27102bc123e7af1d4741ae047e160c91adc76b21"
+             2f3df9ca0e5d36f2685a2da67184eb8dcb8cba8c-0232af901c31a04ee9848595af9bb7620d4c5b2e+\
+             e8a9c45ede6d711294fadf8e7951f4de6ca56b58-70849b868d606baecfb6128c5e3d782029aa394f"
         );
     }
 

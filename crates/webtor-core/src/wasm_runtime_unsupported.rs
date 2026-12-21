@@ -24,11 +24,12 @@ use std::net;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 use tor_general_addr::unix;
+use tor_rtcompat::join_set::FuturesJoinSet;
 use tor_rtcompat::tls::TlsConnector;
 use tor_rtcompat::unimpl::{FakeListener, FakeStream};
 use tor_rtcompat::{
-    Blocking, CertifiedConn, NetStreamProvider, StreamOps, TcpConnectOptions, TcpListenOptions,
-    TlsProvider, UdpProvider, UdpSocket, UnixConnectOptions, UnixListenOptions,
+    Blocking, CertifiedConn, JoinSetProvider, NetStreamProvider, StreamOps, TcpConnectOptions,
+    TcpListenOptions, TlsProvider, UdpProvider, UdpSocket, UnixConnectOptions, UnixListenOptions,
 };
 
 /// Build the error every unsupported provider reports.
@@ -47,6 +48,18 @@ impl Spawn for WasmRuntime {
     fn spawn_obj(&self, future: FutureObj<'static, ()>) -> Result<(), SpawnError> {
         wasm_bindgen_futures::spawn_local(future);
         Ok(())
+    }
+}
+
+impl JoinSetProvider for WasmRuntime {
+    type JoinSet<T: Send + Sync + 'static> = FuturesJoinSet<T, Self>;
+
+    fn new_join_set<T>(&self) -> Self::JoinSet<T>
+    where
+        T: Send + Sync + 'static,
+    {
+        // Tasks go through `spawn_local` above, so the set works as is.
+        FuturesJoinSet::new(self.clone())
     }
 }
 

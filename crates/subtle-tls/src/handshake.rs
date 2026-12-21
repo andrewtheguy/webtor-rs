@@ -75,7 +75,7 @@ impl HandshakeState {
     /// Create a new handshake state
     pub fn new(server_name: &str) -> Result<Self> {
         Ok(Self {
-            x25519_key: Some(X25519KeyPair::generate()?),
+            x25519_key: Some(X25519KeyPair::generate()),
             client_random: crypto::random_bytes(32)?,
             server_random: Vec::new(),
             server_name: server_name.to_string(),
