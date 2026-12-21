@@ -10,6 +10,9 @@ description = "Core Tor client implementation for web browsers"
 # Async locks (no runtime needed)
 async-lock = "3"
 async-trait = "0.1"
+# Gives the browser-object Snowflake streams the `Send` tor-proto asks for,
+# checked at run time instead of claimed with `unsafe`.
+send_wrapper = "0.6"
 futures = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
